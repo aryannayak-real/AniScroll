@@ -34,8 +34,12 @@ class GetAnimeExtensionsByType(
 
             val available = _available
                 .filter { extension ->
-                    _installed.none { it.pkgName == extension.pkgName } &&
-                        _untrusted.none { it.pkgName == extension.pkgName } &&
+                    _installed.none {
+                        it.pkgName == extension.pkgName && it.signatureHash == extension.signatureHash
+                    } &&
+                        _untrusted.none {
+                            it.pkgName == extension.pkgName && it.signatureHash == extension.signatureHash
+                        } &&
                         (showNsfwSources || !extension.isNsfw)
                 }
                 .flatMap { ext ->

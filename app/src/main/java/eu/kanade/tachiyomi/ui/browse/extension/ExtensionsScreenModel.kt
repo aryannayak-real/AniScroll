@@ -79,6 +79,7 @@ class ExtensionsScreenModel(
                     val updates = _updates.filter(predicate).map(extensionMapper(downloads))
                         // KMK -->
                         .filter { !nsfwOnly || it.extension.isNsfw }
+                        .distinctBy { it.key }
                     // KMK <--
                     if (updates.isNotEmpty()) {
                         put(ExtensionUiModel.Header.Resource(MR.strings.ext_updates_pending), updates)
@@ -93,19 +94,23 @@ class ExtensionsScreenModel(
                         .filter { !nsfwOnly || it.extension.isNsfw }
                     // KMK <--
                     if (installed.isNotEmpty() || untrusted.isNotEmpty()) {
-                        put(ExtensionUiModel.Header.Resource(MR.strings.ext_installed), installed + untrusted)
+                        put(
+                            ExtensionUiModel.Header.Resource(MR.strings.ext_installed),
+                            (installed + untrusted).distinctBy { it.key },
+                        )
                     }
 
                     val languagesWithExtensions = _available
                         .filter(predicate)
                         // KMK -->
                         .filter { !nsfwOnly || it.isNsfw }
+                        .distinctBy { it.pkgName to it.signatureHash }
                         // KMK <--
                         .groupBy { it.lang }
                         .toSortedMap(LocaleHelper.comparator)
                         .map { (lang, exts) ->
                             ExtensionUiModel.Header.Text(LocaleHelper.getSourceDisplayName(lang, context)) to
-                                exts.map(extensionMapper(downloads))
+                                exts.map(extensionMapper(downloads)).distinctBy { it.key }
                         }
                     if (languagesWithExtensions.isNotEmpty()) {
                         putAll(languagesWithExtensions)
@@ -284,12 +289,26 @@ typealias ItemGroups = Map<ExtensionUiModel.Header, List<ExtensionUiModel.Item>>
 
 object ExtensionUiModel {
     sealed interface Header {
-        data class Resource(val textRes: StringResource) : Header
-        data class Text(val text: String) : Header
+        val key: String
+
+        data class Resource(val textRes: StringResource) : Header {
+            override val key: String = "extension-header-resource-$textRes"
+        }
+
+        data class Text(val text: String) : Header {
+            override val key: String = "extension-header-text-$text"
+        }
     }
 
     data class Item(
         val extension: Extension,
         val installStep: InstallStep,
-    )
+    ) {
+        val key: String
+            get() = when (extension) {
+                is Extension.Untrusted -> "extension-untrusted-${extension.pkgName}-${extension.signatureHash}"
+                is Extension.Installed -> "extension-installed-${extension.pkgName}-${extension.signatureHash}"
+                is Extension.Available -> "extension-available-${extension.pkgName}-${extension.signatureHash}"
+            }
+    }
 }

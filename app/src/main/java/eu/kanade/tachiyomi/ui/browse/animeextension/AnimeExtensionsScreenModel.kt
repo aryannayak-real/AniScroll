@@ -66,6 +66,7 @@ class AnimeExtensionsScreenModel(
             ) { predicate, downloads, (_updates, _installed, _available, _untrusted) ->
                 buildMap {
                     val updates = _updates.filter(predicate).map(extensionMapper(downloads))
+                        .distinctBy { it.key }
                     if (updates.isNotEmpty()) {
                         put(AnimeExtensionUiModel.Header.Resource(MR.strings.ext_updates_pending), updates)
                     }
@@ -75,16 +76,20 @@ class AnimeExtensionsScreenModel(
                         .map(extensionMapper(downloads))
                     val untrusted = _untrusted.filter(predicate).map(extensionMapper(downloads))
                     if (installed.isNotEmpty() || untrusted.isNotEmpty()) {
-                        put(AnimeExtensionUiModel.Header.Resource(MR.strings.ext_installed), installed + untrusted)
+                        put(
+                            AnimeExtensionUiModel.Header.Resource(MR.strings.ext_installed),
+                            (installed + untrusted).distinctBy { it.key },
+                        )
                     }
 
                     val languagesWithExtensions = _available
                         .filter(predicate)
+                        .distinctBy { it.pkgName to it.signatureHash }
                         .groupBy { it.lang }
                         .toSortedMap(LocaleHelper.comparator)
                         .map { (lang, exts) ->
                             AnimeExtensionUiModel.Header.Text(LocaleHelper.getSourceDisplayName(lang, context)) to
-                                exts.map(extensionMapper(downloads))
+                                exts.map(extensionMapper(downloads)).distinctBy { it.key }
                         }
                     if (languagesWithExtensions.isNotEmpty()) {
                         putAll(languagesWithExtensions)
@@ -233,12 +238,29 @@ typealias AnimeItemGroups = Map<AnimeExtensionUiModel.Header, List<AnimeExtensio
 
 object AnimeExtensionUiModel {
     sealed interface Header {
-        data class Resource(val textRes: StringResource) : Header
-        data class Text(val text: String) : Header
+        val key: String
+
+        data class Resource(val textRes: StringResource) : Header {
+            override val key: String = "anime-extension-header-resource-$textRes"
+        }
+
+        data class Text(val text: String) : Header {
+            override val key: String = "anime-extension-header-text-$text"
+        }
     }
 
     data class Item(
         val extension: AnimeExtension,
         val installStep: InstallStep,
-    )
+    ) {
+        val key: String
+            get() = when (extension) {
+                is AnimeExtension.Untrusted ->
+                    "anime-ext-untrusted-${extension.pkgName}-${extension.signatureHash}"
+                is AnimeExtension.Installed ->
+                    "anime-ext-installed-${extension.pkgName}-${extension.signatureHash}"
+                is AnimeExtension.Available ->
+                    "anime-ext-available-${extension.pkgName}-${extension.signatureHash}"
+            }
+    }
 }

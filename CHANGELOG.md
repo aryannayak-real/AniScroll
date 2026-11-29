@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.10] - 2026-11-29
+
+### Fixed
+
+- Fixed Extensions and Anime Extensions crashing when duplicate repository entries produced repeated list keys. Entries are now deduplicated before rendering, and list keys use stable package/signature identities instead of object hash codes.
+- Extension update checks now require the available package signature to match the installed extension, so a same-named package from another store cannot trigger an unsafe update prompt.
+- Legacy extension store URLs ending in `/index.pb` now fall back to the sibling `repo.json` when the old index is unavailable, repairing stores such as the stale `yuzono/manga-repo` URL during refresh.
+- GitHub Actions builds and tests now retry transient Maven Central HTTP 429 dependency failures instead of failing immediately.
+
 ## [1.1.9] - 2026-11-29
 
 ### Fixed

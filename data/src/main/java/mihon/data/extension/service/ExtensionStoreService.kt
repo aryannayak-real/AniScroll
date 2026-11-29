@@ -26,6 +26,14 @@ class ExtensionStoreService(
     private val protoBuf: ProtoBuf,
 ) {
     suspend fun fetch(indexUrl: String): Result<ExtensionStore> {
+        val result = fetchFrom(indexUrl)
+        if (result.isSuccess) return result
+
+        val fallbackUrl = fallbackIndexUrl(indexUrl) ?: return result
+        return fetchFrom(fallbackUrl)
+    }
+
+    private suspend fun fetchFrom(indexUrl: String): Result<ExtensionStore> {
         var updatedIndexUrl: String = indexUrl
         return try {
             // KMK -->
@@ -73,6 +81,15 @@ class ExtensionStoreService(
     }
 
     suspend fun getExtensions(store: ExtensionStore): Result<List<Extension.Available>> {
+        val result = getExtensionsFrom(store)
+        if (result.isSuccess) return result
+
+        val fallbackUrl = fallbackIndexUrl(store.indexUrl) ?: return result
+        val repairedStore = fetch(fallbackUrl).getOrElse { return result }
+        return getExtensionsFrom(repairedStore)
+    }
+
+    private suspend fun getExtensionsFrom(store: ExtensionStore): Result<List<Extension.Available>> {
         return try {
             val extensions = if (store.extensionListUrl != null) {
                 // KMK -->
@@ -116,6 +133,14 @@ class ExtensionStoreService(
             throw e
         } catch (e: Exception) {
             Result.failure(e)
+        }
+    }
+
+    private fun fallbackIndexUrl(indexUrl: String): String? {
+        return if (indexUrl.endsWith("/index.pb")) {
+            indexUrl.removeSuffix("/index.pb") + "/repo.json"
+        } else {
+            null
         }
     }
 

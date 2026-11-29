@@ -152,7 +152,7 @@ private fun AnimeExtensionContent(
         state.items.forEach { (header, items) ->
             item(
                 contentType = "header",
-                key = "animeExtHeader-${header.hashCode()}",
+                key = header.key,
             ) {
                 when (header) {
                     is AnimeExtensionUiModel.Header.Resource -> {
@@ -209,13 +209,7 @@ private fun AnimeExtensionContent(
             items(
                 items = items,
                 contentType = { "item" },
-                key = { item ->
-                    when (item.extension) {
-                        is AnimeExtension.Untrusted -> "anime-ext-untrusted-${item.hashCode()}"
-                        is AnimeExtension.Installed -> "anime-ext-installed-${item.hashCode()}"
-                        is AnimeExtension.Available -> "anime-ext-available-${item.hashCode()}"
-                    }
-                },
+                key = { item -> item.key },
             ) { item ->
                 AnimeExtensionItem(
                     modifier = Modifier.animateItemFastScroll(),

@@ -86,7 +86,20 @@ jobs:
         run: rm -rf app/.cxx chimahon/.cxx
 
       - name: Build production APKs
-        run: ./gradlew assembleRelease -Penable-updater
+        shell: bash
+        run: |
+          # Maven Central occasionally rate-limits shared GitHub runner IPs with HTTP 429.
+          # Retry rather than failing on a transient dependency download error.
+          for attempt in 1 2 3; do
+            if ./gradlew assembleRelease -Penable-updater; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Attempt $attempt failed; retrying in 30 seconds..." >&2
+              sleep 30
+            fi
+          done
+          exit 1
 
       - name: Sign production APKs
         uses: r0adkll/sign-android-release@f30bdd30588842ac76044ecdbd4b6d0e3e813478

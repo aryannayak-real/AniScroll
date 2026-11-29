@@ -45,7 +45,20 @@ jobs:
         run: rm -rf app/.cxx chimahon/.cxx
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        shell: bash
+        run: |
+          # Maven Central occasionally rate-limits shared GitHub runner IPs with HTTP 429.
+          # Retry the build rather than failing the workflow on a transient dependency download error.
+          for attempt in 1 2 3; do
+            if ./gradlew assembleDebug --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build attempt $attempt failed; retrying in 30 seconds..." >&2
+              sleep 30
+            fi
+          done
+          exit 1
 
       - name: Verify APK
         run: test -f app/build/outputs/apk/debug/app-universal-debug.apk

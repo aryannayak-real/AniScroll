@@ -48,7 +48,20 @@ jobs:
         # Run only the debug variant. The plain `test` task compiles every
         # variant, including the benchmark variant, which runs the CI runner
         # out of memory before any tests execute.
-        run: ./gradlew testDebugUnitTest --stacktrace
+        shell: bash
+        run: |
+          # Maven Central occasionally rate-limits shared GitHub runner IPs with HTTP 429.
+          # Retry rather than failing on a transient dependency download error.
+          for attempt in 1 2 3; do
+            if ./gradlew testDebugUnitTest --stacktrace; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Attempt $attempt failed; retrying in 30 seconds..." >&2
+              sleep 30
+            fi
+          done
+          exit 1
 
       - name: Upload test reports
         if: always()
