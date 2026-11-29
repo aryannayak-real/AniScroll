@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.*
 import androidx.compose.material.icons.automirrored.filled.*
+import androidx.compose.material.icons.automirrored.outlined.ChromeReaderMode
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -53,6 +54,7 @@ private sealed interface ReaderLoadState {
 enum class ActiveSheet {
     Appearance,
     Chapters,
+    ReadingMode,
     Statistics,
 }
 
@@ -370,7 +372,13 @@ fun ReaderScreen(
                         },
                         onProgressChanged = { viewModel.saveBookmark(it) },
                         onLoadFailed = { },
-                        onTap = { if (focusMode) focusMode = false },
+                        onTap = {
+                            if (focusMode) {
+                                focusMode = false
+                            } else {
+                                onShowHudChanged(!showHud)
+                            }
+                        },
                         onTapTop = { onShowHudChanged(!showHud) },
                         onTapBottom = { onShowHudChanged(!showHud) },
                         swipeThreshold = chapterSwipeDistance,
@@ -472,6 +480,7 @@ fun ReaderScreen(
                     contentColor = currentSettings.textColor,
                     onToggleHud = { onShowHudChanged(false) },
                     onToggleFocusMode = { focusMode = true },
+                    onOpenReadingMode = { activeSheet = ActiveSheet.ReadingMode },
                     onOpenChapters = { activeSheet = ActiveSheet.Chapters },
                     onOpenAppearance = { activeSheet = ActiveSheet.Appearance },
                     onOpenStatistics = { activeSheet = ActiveSheet.Statistics },
@@ -492,6 +501,7 @@ fun ReaderScreen(
                         when (sheet) {
                             ActiveSheet.Appearance -> AppearanceSheet(viewModel, additionalSettings) { activeSheet = null }
                             ActiveSheet.Chapters -> ChapterListSheet(viewModel) { activeSheet = null }
+                            ActiveSheet.ReadingMode -> ReadingModeSheet(viewModel) { activeSheet = null }
                             ActiveSheet.Statistics -> StatisticsSheet(viewModel) { activeSheet = null }
                         }
                     }
@@ -582,6 +592,7 @@ private fun ReaderBottomBar(
     contentColor: Int,
     onToggleHud: () -> Unit,
     onToggleFocusMode: () -> Unit,
+    onOpenReadingMode: () -> Unit,
     onOpenChapters: () -> Unit,
     onOpenAppearance: () -> Unit,
     onOpenStatistics: () -> Unit,
@@ -606,6 +617,13 @@ private fun ReaderBottomBar(
         )
 
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            IconButton(onClick = onOpenReadingMode) {
+                Icon(
+                    Icons.AutoMirrored.Outlined.ChromeReaderMode,
+                    contentDescription = "Reading mode",
+                    tint = Color(contentColor),
+                )
+            }
             IconButton(onClick = onOpenChapters) {
                 Icon(
                     Icons.AutoMirrored.Filled.List,

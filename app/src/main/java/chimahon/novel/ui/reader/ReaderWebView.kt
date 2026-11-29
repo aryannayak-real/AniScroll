@@ -499,6 +499,7 @@ private class ReaderAndroidWebView(
                             handleSwipe(forward = readerSettings.verticalWriting)
                         eventX > width * (1f - readerSettings.tapZonePercent / 100f) ->
                             handleSwipe(forward = !readerSettings.verticalWriting)
+                        else -> onTap()
                     }
                 }
             }
