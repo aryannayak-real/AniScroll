@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.tooling.preview.PreviewLightDark
 import androidx.compose.ui.unit.dp
+import eu.kanade.domain.profile.VisibleUserIdState
 import eu.kanade.domain.ui.model.NavTabLayout
 import eu.kanade.presentation.more.settings.widget.SwitchPreferenceWidget
 import eu.kanade.presentation.more.settings.widget.TextPreferenceWidget
@@ -71,6 +72,7 @@ fun MoreScreen(
     onIncognitoModeChange: (Boolean) -> Unit,
     screenLookupActive: Boolean,
     onScreenLookupChange: (Boolean) -> Unit,
+    visibleUserId: VisibleUserIdState,
     // SY -->
     moreTabKeys: List<String>,
     // SY <--
@@ -100,7 +102,7 @@ fun MoreScreen(
             contentPadding = contentPadding,
         ) {
             item {
-                LogoHeader()
+                MoreHeader(visibleUserId = visibleUserId)
             }
             item {
                 SwitchPreferenceWidget(

@@ -1,0 +1,86 @@
+package eu.kanade.domain.profile
+
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import logcat.LogPriority
+import mihon.domain.profile.VisibleUserId
+import tachiyomi.core.common.preference.Preference
+import tachiyomi.core.common.preference.PreferenceStore
+import tachiyomi.core.common.util.system.logcat
+
+sealed interface VisibleUserIdState {
+    data object Loading : VisibleUserIdState
+
+    data class Available(val id: String) : VisibleUserIdState
+
+    data object Unavailable : VisibleUserIdState
+}
+
+/**
+ * Owns the single user-facing AniScroll ID.
+ *
+ * A stored nonblank value is always preserved, even if it does not match the
+ * current generated format. Values are only generated when no usable value is
+ * present. Reads are done through [PreferenceStore.getAll] because the normal
+ * string preference accessor removes values that have the wrong type.
+ */
+class VisibleUserIdRepository(
+    private val preferenceStore: PreferenceStore,
+    private val generateId: () -> String = { VisibleUserId.generate() },
+) {
+
+    private val mutex = Mutex()
+    private var cachedId: String? = null
+    private var persisted = false
+
+    suspend fun getOrCreate(): VisibleUserIdState = mutex.withLock {
+        cachedId?.let { id ->
+            if (!persisted) {
+                persisted = persist(id)
+            }
+            return@withLock VisibleUserIdState.Available(id)
+        }
+
+        val storedValue = try {
+            readStoredValue()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            logcat(LogPriority.ERROR, e) { "Unable to read the AniScroll user ID" }
+            return@withLock VisibleUserIdState.Unavailable
+        }
+
+        if (!storedValue.isNullOrBlank()) {
+            cachedId = storedValue
+            persisted = true
+            return@withLock VisibleUserIdState.Available(storedValue)
+        }
+
+        val generatedId = generateId()
+        cachedId = generatedId
+        persisted = persist(generatedId)
+        VisibleUserIdState.Available(generatedId)
+    }
+
+    private fun readStoredValue(): String? {
+        val storedValue = preferenceStore.getAll()[preferenceKey] ?: return null
+        return storedValue as? String ?: storedValue.toString()
+    }
+
+    private fun persist(id: String): Boolean {
+        return try {
+            preferenceStore.getString(preferenceKey, "").set(id)
+            true
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            logcat(LogPriority.ERROR, e) { "Unable to save the AniScroll user ID" }
+            false
+        }
+    }
+
+    companion object {
+        internal val preferenceKey: String = Preference.appStateKey("aniscroll_visible_user_id")
+    }
+}

@@ -28,6 +28,12 @@
 
     <!-- Screen titles -->
     <string name="label_more">More</string>
+    <string name="aniscroll_player">AniScroll Player</string>
+    <string name="aniscroll_user_id_label">AniScroll ID</string>
+    <string name="aniscroll_user_id_local_note">Your local identity · stored on this device</string>
+    <string name="aniscroll_user_id_loading">Preparing your ID…</string>
+    <string name="aniscroll_user_id_unavailable">Your ID is unavailable</string>
+    <string name="aniscroll_user_id_unavailable_summary">The saved ID could not be read. Nothing was changed.</string>
     <string name="label_settings">Settings</string>
     <string name="label_download_queue">Download queue</string>
     <string name="label_library">Library</string>
