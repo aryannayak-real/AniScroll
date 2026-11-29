@@ -15,6 +15,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import mihon.domain.extensionrepo.model.ExtensionRepo
+import mihon.domain.novelextensionrepo.normalizeNovelExtensionRepoUrl
 import mihon.domain.novelextensionrepo.repository.NovelExtensionRepoRepository
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.novel.model.NovelInstalledPlugin
@@ -233,7 +234,7 @@ class NovelPluginManager(
             val repoDescriptors = mutableListOf<NovelPluginDescriptor>()
             var body: String? = null
             var successfulUrl: String? = null
-            val clean = repo.url.trimEnd('/')
+            val clean = normalizeNovelExtensionRepoUrl(repo.url)
             val urlsToTry = buildList {
                 add(clean)
                 if (!clean.endsWith(".json")) {
@@ -356,6 +357,7 @@ class NovelPluginManager(
 
         // Fetch and verify outside the mutex so a slow/hostile CDN cannot block
         // catalog refreshes or other installs.
+        var installedDescriptor = desc
         if (desc.codeUrl.isNotBlank()) {
             val code = try {
                 val client = Injekt.get<NetworkHelper>().client
@@ -375,13 +377,24 @@ class NovelPluginManager(
                 return
             }
             if (code.isBlank() || code.length > MAX_PLUGIN_BYTES) return
-            if (desc.sha256.isBlank()) {
-                logcat(LogPriority.ERROR) { "Refusing novel plugin $pluginId: repository supplied no sha256" }
+            val actualSha256 = sha256Hex(code)
+            if (actualSha256.isBlank()) {
+                logcat(LogPriority.ERROR) { "Refusing novel plugin $pluginId: could not calculate sha256" }
                 return
             }
-            if (sha256Hex(code) != desc.sha256) {
+            if (desc.sha256.isNotBlank() && actualSha256 != desc.sha256) {
                 logcat(LogPriority.WARN) { "Checksum mismatch for novel plugin $pluginId, refusing install" }
                 return
+            }
+            if (desc.sha256.isBlank()) {
+                if (!desc.codeUrl.startsWith("https://", ignoreCase = true)) {
+                    logcat(LogPriority.ERROR) { "Refusing unverified novel plugin $pluginId over insecure HTTP" }
+                    return
+                }
+                // LNReader's index format does not include checksums. Pin the hash
+                // on first install so later loads can still verify cached code.
+                logcat(LogPriority.INFO) { "Pinning sha256 for novel plugin $pluginId on first install" }
+                installedDescriptor = desc.copy(sha256 = actualSha256)
             }
             try {
                 val target = java.io.File(pluginsDir, "${desc.id}.js")
@@ -399,7 +412,7 @@ class NovelPluginManager(
 
         mutex.withLock {
             val currentInstalled = _catalog.value.installed.toMutableList()
-            val entry = InstalledNovelPlugin(desc, desc.codeUrl)
+            val entry = InstalledNovelPlugin(installedDescriptor, desc.codeUrl)
             val existingIndex = currentInstalled.indexOfFirst { it.descriptor.id == pluginId }
             if (existingIndex >= 0) {
                 currentInstalled[existingIndex] = entry

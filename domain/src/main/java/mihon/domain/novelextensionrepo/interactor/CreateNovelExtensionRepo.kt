@@ -3,6 +3,7 @@ package mihon.domain.novelextensionrepo.interactor
 import logcat.LogPriority
 import mihon.domain.extensionrepo.exception.SaveExtensionRepoException
 import mihon.domain.extensionrepo.model.ExtensionRepo
+import mihon.domain.novelextensionrepo.normalizeNovelExtensionRepoUrl
 import mihon.domain.novelextensionrepo.repository.NovelExtensionRepoRepository
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import tachiyomi.core.common.util.system.logcat
@@ -12,7 +13,7 @@ class CreateNovelExtensionRepo(
 ) {
     suspend fun await(indexUrl: String, customName: String? = null): Result {
         val httpUrl = indexUrl.trim().toHttpUrlOrNull() ?: return Result.InvalidUrl
-        val urlString = httpUrl.toString().trimEnd('/')
+        val urlString = normalizeNovelExtensionRepoUrl(httpUrl.toString())
 
         val repoName = customName?.takeIf { it.isNotBlank() }
             ?: if (urlString.contains("lnreader", ignoreCase = true)) {

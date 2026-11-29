@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.9] - 2026-11-29
+
+### Fixed
+
+- Restored installing LNReader novel plugins whose repository index does not provide SHA-256 checksums. Repositories that provide checksums are still verified, and checksum-less HTTPS plugins are pinned on first install.
+- Fixed novel extension repository URLs gaining an extra `/index.min.json`, including existing saved repositories and the copy action.
+
 ## [1.1.6] - 2026-11-22
 
 ### Added

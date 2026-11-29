@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import eu.kanade.tachiyomi.util.system.copyToClipboard
 import kotlinx.collections.immutable.ImmutableSet
 import mihon.domain.extensionrepo.model.ExtensionRepo
+import mihon.domain.novelextensionrepo.normalizeNovelExtensionRepoUrl
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.padding
 import tachiyomi.presentation.core.i18n.stringResource
@@ -99,7 +100,12 @@ private fun ExtensionRepoListItem(
 
             IconButton(
                 onClick = {
-                    val url = "${repo.baseUrl}/index.min.json"
+                    val baseUrl = normalizeNovelExtensionRepoUrl(repo.baseUrl)
+                    val url = if (baseUrl.endsWith(".json", ignoreCase = true)) {
+                        baseUrl
+                    } else {
+                        "$baseUrl/index.min.json"
+                    }
                     context.copyToClipboard(url, url)
                 },
             ) {
