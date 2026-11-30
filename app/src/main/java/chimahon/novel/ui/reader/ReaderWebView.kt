@@ -38,6 +38,7 @@ fun ReaderWebView(
     isImageOnly: Boolean = false,
     readerSettings: ReaderSettings = ReaderSettings(),
     focusMode: Boolean = false,
+    isHudVisible: Boolean = false,
     onNextChapter: () -> Boolean,
     onPreviousChapter: () -> Boolean,
     onProgressChanged: (Double) -> Unit,
@@ -101,13 +102,14 @@ fun ReaderWebView(
                 isImageOnly = isImageOnly,
                 readerSettings = readerSettings,
                 focusMode = focusMode,
+                isHudVisible = isHudVisible,
                 onNextChapter = onNextChapter,
                 onPreviousChapter = onPreviousChapter,
                 onProgressChanged = onProgressChanged,
                 onLoadFailed = onLoadFailed,
                 onTap = onTap,
-                onTapTop = { if (!isPopupActive) onTapTop() },
-                onTapBottom = { if (!isPopupActive) onTapBottom() },
+                onTapTop = onTapTop,
+                onTapBottom = onTapBottom,
                 isPopupActive = isPopupActive,
                 onTextSelectedCallback = onTextSelected,
                 onSentenceReadyCallback = onSentenceReady,
@@ -255,6 +257,10 @@ fun ReaderWebView(
             v.continuousMode = continuousMode
             v.readerSettings = readerSettings
             v.focusMode = focusMode
+            v.isHudVisible = isHudVisible
+            v.onTap = onTap
+            v.onTapTop = onTapTop
+            v.onTapBottom = onTapBottom
             v.isPopupActive = isPopupActive
             v.setSelectionRectsCallback(onSelectionRectsReceived)
             v.setBackgroundColor(readerSettings.backgroundColor)
@@ -360,13 +366,14 @@ private class ReaderAndroidWebView(
     var isImageOnly: Boolean = false,
     var readerSettings: ReaderSettings = ReaderSettings(),
     var focusMode: Boolean = false,
+    var isHudVisible: Boolean = false,
     private val onNextChapter: () -> Boolean,
     private val onPreviousChapter: () -> Boolean,
     private val onProgressChanged: (Double) -> Unit,
     private val onLoadFailed: (String) -> Unit,
-    private val onTap: () -> Unit = {},
-    private val onTapTop: () -> Unit = {},
-    private val onTapBottom: () -> Unit = {},
+    var onTap: () -> Unit = {},
+    var onTapTop: () -> Unit = {},
+    var onTapBottom: () -> Unit = {},
     private val swipeThreshold: Int = 96,
     private val tapZonePx: Int = 100,
     var isPopupActive: Boolean = false,
@@ -1204,7 +1211,7 @@ private class ReaderAndroidWebView(
         if (settings.continuousMode != continuousMode) {
             continuousMode = settings.continuousMode
             currentUrl?.let { url ->
-                evaluateJavascript("window.hoshiReader.calculateProgress()") { p ->
+                evaluateJavascript("window.hoshiReader.calculateProgress(true)") { p ->
                     pendingProgress = p?.toDoubleOrNull() ?: 0.0
                     loadChapter(url)
                 }
@@ -1308,15 +1315,27 @@ private class ReaderAndroidWebView(
                 totalMovement += kotlin.math.abs(event.x - touchStartX) + kotlin.math.abs(event.y - touchStartY)
                 touchStartX = event.x
                 touchStartY = event.y
+                if (isHudVisible && totalMovement > 20f) {
+                    // The user is reading again; get the overlays out of the way.
+                    isHudVisible = false
+                    onTap()
+                }
             }
             MotionEvent.ACTION_UP -> {
                 if (totalMovement < 20f) {
-                    val cssX = event.x / resources.displayMetrics.density
-                    val cssY = event.y / resources.displayMetrics.density
-                    evaluateJavascript(
-                        "if (window.hoshiReader && window.hoshiReader.handleTap) { window.hoshiReader.handleTap($cssX, $cssY); }",
-                        null,
-                    )
+                    if (isHudVisible) {
+                        // A tap while the HUD is open should dismiss it instead of
+                        // selecting a word or turning a page.
+                        isHudVisible = false
+                        onTap()
+                    } else {
+                        val cssX = event.x / resources.displayMetrics.density
+                        val cssY = event.y / resources.displayMetrics.density
+                        evaluateJavascript(
+                            "if (window.hoshiReader && window.hoshiReader.handleTap) { window.hoshiReader.handleTap($cssX, $cssY); }",
+                            null,
+                        )
+                    }
                 }
                 performClick()
             }
@@ -1337,6 +1356,10 @@ private class ReaderAndroidWebView(
     }
 
     private fun handleSwipe(forward: Boolean): Boolean {
+        if (isHudVisible) {
+            isHudVisible = false
+            onTap()
+        }
         return when {
             isImageOnly -> {
                 // Image-only chapter = single page, any swipe changes chapter

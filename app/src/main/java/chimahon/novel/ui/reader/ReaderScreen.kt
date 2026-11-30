@@ -364,6 +364,7 @@ fun ReaderScreen(
                         isImageOnly = viewModel.isCurrentChapterImageOnly,
                         readerSettings = viewModel.getReaderSettings(context),
                         focusMode = focusMode,
+                        isHudVisible = showHud,
                         onNextChapter = {
                             viewModel.onChapterEdge(NovelTurnDirection.NEXT)
                         },

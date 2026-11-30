@@ -286,7 +286,17 @@ window.hoshiReader = {
         }
     },
 
-    calculateProgress: function() {
+    calculateProgress: function(accurate) {
+        // Continuous (long-strip) reading updates progress while the user is
+        // scrolling. Walking every text node and measuring each range there is
+        // too expensive, so use the scroll position for horizontal long-strip.
+        if (!accurate && this.continuousMode && !this.isVertical()) {
+            var scrollEl = document.body;
+            var maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
+            if (maxScroll <= 0) return 0;
+            return Math.min(1, Math.max(0, scrollEl.scrollTop / maxScroll));
+        }
+
         var context = this.continuousMode ? null : this.getScrollContext();
         var vertical = this.isVertical();
         var walker = this.createWalker();
