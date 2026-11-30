@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.11] - 2026-11-30
+
+### Fixed
+
+- Novel reader HUD now closes on a second center tap, when tapping the page, or when reading resumes. Tapping text while the HUD is open no longer selects a word instead of dismissing it.
+- Long-strip reading progress now uses the scroll position instead of walking every text node each second, reducing scroll jank in continuous mode.
+
 ## [1.1.10] - 2026-11-29
 
 ### Fixed
