@@ -29,6 +29,19 @@ interface PreferenceStore {
     ): Preference<T>
 
     fun getAll(): Map<String, *>
+
+    /**
+     * Writes a string and reports whether it was durably stored.
+     *
+     * Most preferences only need the asynchronous write provided by [Preference.set].
+     * Identity/session state should override this with a synchronous write when the
+     * backing store supports it. Implementations without a synchronous write cannot
+     * claim durability, so the default is a best-effort write that reports failure.
+     */
+    fun setStringDurably(key: String, value: String): Boolean {
+        getString(key).set(value)
+        return false
+    }
 }
 
 fun PreferenceStore.getLongArray(

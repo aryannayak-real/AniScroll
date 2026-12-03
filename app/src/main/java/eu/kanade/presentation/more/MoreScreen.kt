@@ -50,6 +50,7 @@ import eu.kanade.presentation.theme.TachiyomiPreviewTheme
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.ui.more.DownloadQueueState
 import eu.kanade.tachiyomi.util.system.openInBrowser
+import mihon.domain.profile.ProfileSyncState
 import tachiyomi.core.common.Constants
 import tachiyomi.i18n.MR
 import tachiyomi.i18n.kmk.KMR
@@ -73,6 +74,7 @@ fun MoreScreen(
     screenLookupActive: Boolean,
     onScreenLookupChange: (Boolean) -> Unit,
     visibleUserId: VisibleUserIdState,
+    profileSyncState: ProfileSyncState,
     // SY -->
     moreTabKeys: List<String>,
     // SY <--
@@ -102,7 +104,10 @@ fun MoreScreen(
             contentPadding = contentPadding,
         ) {
             item {
-                MoreHeader(visibleUserId = visibleUserId)
+                MoreHeader(
+                    visibleUserId = visibleUserId,
+                    profileSyncState = profileSyncState,
+                )
             }
             item {
                 SwitchPreferenceWidget(

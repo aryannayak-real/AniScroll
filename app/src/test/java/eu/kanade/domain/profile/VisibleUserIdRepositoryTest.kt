@@ -95,8 +95,14 @@ class VisibleUserIdRepositoryTest {
             "AS-0000-0000-0000-0004"
         }
 
-        repository.getOrCreate() shouldBe VisibleUserIdState.Available("AS-0000-0000-0000-0004")
-        repository.getOrCreate() shouldBe VisibleUserIdState.Available("AS-0000-0000-0000-0004")
+        repository.getOrCreate() shouldBe VisibleUserIdState.Available(
+            "AS-0000-0000-0000-0004",
+            isPersisted = false,
+        )
+        repository.getOrCreate() shouldBe VisibleUserIdState.Available(
+            "AS-0000-0000-0000-0004",
+            isPersisted = false,
+        )
 
         generationCount shouldBe 1
         store.writeCount shouldBe 2
@@ -116,6 +122,13 @@ private class FakePreferenceStore(
     override fun getAll(): Map<String, *> {
         readFailure?.let { throw it }
         return values.toMap()
+    }
+
+    override fun setStringDurably(key: String, value: String): Boolean {
+        writeCount++
+        writeFailure?.let { throw it }
+        values[key] = value
+        return true
     }
 
     override fun getString(key: String, defaultValue: String): Preference<String> {

@@ -12,7 +12,10 @@ import tachiyomi.core.common.util.system.logcat
 sealed interface VisibleUserIdState {
     data object Loading : VisibleUserIdState
 
-    data class Available(val id: String) : VisibleUserIdState
+    data class Available(
+        val id: String,
+        val isPersisted: Boolean = true,
+    ) : VisibleUserIdState
 
     data object Unavailable : VisibleUserIdState
 }
@@ -39,7 +42,7 @@ class VisibleUserIdRepository(
             if (!persisted) {
                 persisted = persist(id)
             }
-            return@withLock VisibleUserIdState.Available(id)
+            return@withLock VisibleUserIdState.Available(id, isPersisted = persisted)
         }
 
         val storedValue = try {
@@ -60,7 +63,7 @@ class VisibleUserIdRepository(
         val generatedId = generateId()
         cachedId = generatedId
         persisted = persist(generatedId)
-        VisibleUserIdState.Available(generatedId)
+        VisibleUserIdState.Available(generatedId, isPersisted = persisted)
     }
 
     private fun readStoredValue(): String? {
@@ -70,8 +73,7 @@ class VisibleUserIdRepository(
 
     private fun persist(id: String): Boolean {
         return try {
-            preferenceStore.getString(preferenceKey, "").set(id)
-            true
+            preferenceStore.setStringDurably(preferenceKey, id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

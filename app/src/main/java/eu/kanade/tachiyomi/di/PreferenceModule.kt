@@ -22,6 +22,7 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
+import mihon.data.profile.SupabaseSessionStore
 import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.storage.AndroidStorageFolderProvider
@@ -124,6 +125,9 @@ class PreferenceModule(val app: Application) : InjektModule {
         }
         addSingletonFactory {
             VisibleUserIdRepository(get())
+        }
+        addSingletonFactory {
+            SupabaseSessionStore(get())
         }
         // AM (CONNECTIONS) -->
         addSingletonFactory { ConnectionsPreferences(get()) }

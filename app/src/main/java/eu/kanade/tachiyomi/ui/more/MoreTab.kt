@@ -20,6 +20,7 @@ import cafe.adriel.voyager.navigator.tab.LocalTabNavigator
 import cafe.adriel.voyager.navigator.tab.TabOptions
 import eu.kanade.core.preference.asState
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.profile.ProfileSyncRepository
 import eu.kanade.domain.profile.VisibleUserIdRepository
 import eu.kanade.domain.profile.VisibleUserIdState
 import eu.kanade.domain.ui.UiPreferences
@@ -81,6 +82,7 @@ data object MoreTab : Tab {
         val downloadQueueState by screenModel.downloadQueueState.collectAsState()
         val screenLookupActive by ScreenLookupServiceState.isRunning.collectAsState()
         val visibleUserId by screenModel.visibleUserId.collectAsState()
+        val profileSyncState by screenModel.profileSyncState.collectAsState()
         MoreScreen(
             downloadQueueStateProvider = { downloadQueueState },
             downloadedOnly = screenModel.downloadedOnly,
@@ -96,6 +98,7 @@ data object MoreTab : Tab {
                 }
             },
             visibleUserId = visibleUserId,
+            profileSyncState = profileSyncState,
             // SY -->
             moreTabKeys = {
                 val consolidated = Injekt.get<UiPreferences>().useConsolidatedLibrary().get()
@@ -143,6 +146,7 @@ private class MoreScreenModel(
     uiPreferences: UiPreferences = Injekt.get(),
     // SY <--
     private val visibleUserIdRepository: VisibleUserIdRepository = Injekt.get(),
+    private val profileSyncRepository: ProfileSyncRepository = Injekt.get(),
 ) : ScreenModel {
 
     var downloadedOnly by preferences.downloadedOnly().asState(screenModelScope)
@@ -154,11 +158,14 @@ private class MoreScreenModel(
 
     private val _visibleUserId = MutableStateFlow<VisibleUserIdState>(VisibleUserIdState.Loading)
     val visibleUserId: StateFlow<VisibleUserIdState> = _visibleUserId.asStateFlow()
+    val profileSyncState = profileSyncRepository.state
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
 
     init {
+        profileSyncRepository.requestSync()
+
         screenModelScope.launchIO {
             _visibleUserId.value = visibleUserIdRepository.getOrCreate()
         }

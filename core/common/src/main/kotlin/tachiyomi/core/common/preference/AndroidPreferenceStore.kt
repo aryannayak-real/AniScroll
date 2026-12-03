@@ -80,6 +80,10 @@ class AndroidPreferenceStore(
     override fun getAll(): Map<String, *> {
         return sharedPreferences.all ?: emptyMap<String, Any>()
     }
+
+    override fun setStringDurably(key: String, value: String): Boolean {
+        return sharedPreferences.edit().putString(key, value).commit()
+    }
 }
 
 private val SharedPreferences.keyFlow

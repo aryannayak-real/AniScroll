@@ -42,6 +42,7 @@ import eu.kanade.domain.DomainModule
 import eu.kanade.domain.KMKDomainModule
 import eu.kanade.domain.SYDomainModule
 import eu.kanade.domain.base.BasePreferences
+import eu.kanade.domain.profile.ProfileSyncRepository
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
@@ -135,9 +136,9 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         }
 
         // Avoid potential crashes
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            val process = getProcessName()
-            if (packageName != process) WebView.setDataDirectorySuffix(process)
+        val processName = currentProcessName()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && processName != null) {
+            if (packageName != processName) WebView.setDataDirectorySuffix(processName)
         }
 
         Injekt.importModule(PreferenceModule(this))
@@ -239,6 +240,16 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             // the duplicate folder copies older builds made. It writes a marker and
             // never runs again.
             chimahon.DictionaryRepository.ensureDictionaryTypes(dictionariesDir)
+        }
+
+        // Link the local visible ID to an anonymous Supabase user without
+        // blocking startup. Failures leave the local ID untouched. The crash
+        // handler runs in its own process and must not race the main process
+        // against the same preference file/session.
+        if (processName == packageName) {
+            scope.launch(Dispatchers.IO) {
+                Injekt.get<ProfileSyncRepository>().requestSync()
+            }
         }
         // Chimahon <--
     }
@@ -344,6 +355,18 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
         // <-- AM (DISCORD)
 
         eu.kanade.tachiyomi.glance.ChimahonWidgetManager.updateAllWidgets(this)
+    }
+
+    private fun currentProcessName(): String? {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            return getProcessName()
+        }
+
+        return try {
+            File("/proc/self/cmdline").readText().substringBefore('\u0000')
+        } catch (_: Exception) {
+            null
+        }
     }
 
     override fun getPackageName(): String {
