@@ -74,7 +74,7 @@ class SupabaseAuthClient(
             val request = requestFactory()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) {
-                    return AuthResult.httpFailure(response.code, invalidSessionStatuses)
+                    return httpFailure(response.code, invalidSessionStatuses)
                 }
 
                 val body = response.body.string()
