@@ -1063,14 +1063,15 @@ private fun buildChatTimeline(messages: List<ChatMessage>): List<ChatTimelineIte
     var previousDate: LocalDate? = null
 
     return messages.map { message ->
+        val previousMessage = previous
         val date = parseInstant(message.createdAt)
             ?.atZone(ZoneId.systemDefault())
             ?.toLocalDate()
         val newDay = date != null && date != previousDate
-        val showHeader = previous == null ||
-            previous.senderId != message.senderId ||
+        val showHeader = previousMessage == null ||
+            previousMessage.senderId != message.senderId ||
             newDay ||
-            isLongGap(previous, message)
+            isLongGap(previousMessage, message)
 
         ChatTimelineItem(
             message = message,
