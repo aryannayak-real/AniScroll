@@ -1,5 +1,16 @@
 # Changelog
 
+## [1.1.12] - 2026-12-04
+
+### Added
+
+- Full-screen AniScroll Chat, opened from the Library top bar. It uses the existing visible AniScroll ID and account-free anonymous authentication, with room switching, history, realtime messages, and deletion of your own messages.
+
+### Fixed
+
+- Chat no longer leaves a large blank gap or jumps awkwardly when the on-screen keyboard opens. The composer stays above the keyboard and the latest messages remain visible.
+- Chat now removes its realtime channel and closes the websocket when you leave the screen, preventing background CPU, battery, and connection overhead after exiting chat.
+
 ## [1.1.11] - 2026-11-30
 
 ### Fixed

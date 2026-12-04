@@ -47,6 +47,7 @@ Whether you are discovering new manga, following your favourite anime, reading n
 - **Online fallback without setup** — start looking up words immediately. Japanese uses Jisho/JMdict; Chinese, Korean, and other languages use Wiktionary.
 - **Offline control when you want it** — import compatible ZIP dictionaries for local definitions, pitch accent, frequency data, and consistent Anki fields.
 - **Mining built into the reading flow** — capture context, crop screenshots, map Anki fields, and check for duplicates.
+- **Community chat without accounts** — open the full-screen chat from the Library top bar. Your existing visible AniScroll ID is your chat handle, and realtime messages work without creating an account.
 - **Local-first and open source** — your library stays on your device, no account is required, and the source code is public.
 
 ## 🖼️ Screenshots
@@ -202,6 +203,7 @@ AniScroll is designed to keep your reading library on your device.
 
 - **No account required** — there is no sign-up, profile, or mandatory cloud account.
 - **Local library** — manga, anime, novels, reading progress, settings, and downloads are stored locally.
+- **Community chat** — opening chat connects to AniScroll Chat (Supabase) using an anonymous session and your visible AniScroll ID. Messages you send are public in the selected room. Chat connects only while the chat screen is open.
 - **Online dictionary lookups** — when enabled, the searched word is sent to Jisho/JMdict or Wiktionary. The fallback can be disabled.
 - **Sources and extensions** — content sources, extension repositories, video hosts, and other services operate independently and have their own privacy policies.
 - **Optional backups** — backups are created only when requested and can be protected with a password.
