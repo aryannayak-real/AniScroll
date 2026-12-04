@@ -7,10 +7,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -111,7 +114,9 @@ private fun ChatScreenContent(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPadding),
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding)
+                .imePadding(),
         ) {
             when {
                 state.bootstrapping -> LoadingScreen()
@@ -143,9 +148,7 @@ private fun ChatBody(
     onDismissError: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .imePadding(),
+        modifier = Modifier.fillMaxSize(),
     ) {
         ConnectionRow(state)
         if (state.rooms.size > 1) {
@@ -159,7 +162,8 @@ private fun ChatBody(
         HorizontalDivider()
 
         val listState = rememberLazyListState()
-        LaunchedEffect(state.messages.size) {
+        val imeVisible = WindowInsets.isImeVisible
+        LaunchedEffect(state.messages.size, imeVisible) {
             if (state.messages.isNotEmpty()) {
                 listState.scrollToItem(state.messages.lastIndex)
             }

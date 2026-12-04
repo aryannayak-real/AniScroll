@@ -16,6 +16,7 @@ import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.decodeRecord
 import io.github.jan.supabase.realtime.postgresChangeFlow
+import io.github.jan.supabase.realtime.realtime
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -253,7 +254,14 @@ class ChatRepository(
             awaitCancellation()
         } finally {
             withContext(NonCancellable) {
-                runCatching { channel.unsubscribe() }
+                runCatching {
+                    // unsubscribe() alone leaves the channel in Realtime.subscriptions,
+                    // which keeps the websocket and heartbeat alive after chat closes.
+                    supabase.realtime.removeChannel(channel)
+                    if (supabase.realtime.subscriptions.isEmpty()) {
+                        supabase.realtime.disconnect()
+                    }
+                }
             }
         }
     }
