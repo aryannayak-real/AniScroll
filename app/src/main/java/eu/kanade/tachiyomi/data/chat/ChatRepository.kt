@@ -28,8 +28,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -218,12 +220,16 @@ class ChatRepository(
 
         try {
             requireClient().postgrest.rpc(
-                "submit_report",
-                SubmitReportParams(
-                    messageId = messageId,
-                    reason = trimmedReason,
-                    details = details?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_REPORT_DETAILS_LENGTH),
-                ),
+                function = "submit_report",
+                parameters = buildJsonObject {
+                    put("target_message_id", messageId)
+                    put("target_reason", trimmedReason)
+                    details
+                        ?.trim()
+                        ?.takeIf { it.isNotEmpty() }
+                        ?.take(MAX_REPORT_DETAILS_LENGTH)
+                        ?.let { put("target_details", it) }
+                },
             )
         } catch (e: Throwable) {
             throw e.toFriendlyChatException()

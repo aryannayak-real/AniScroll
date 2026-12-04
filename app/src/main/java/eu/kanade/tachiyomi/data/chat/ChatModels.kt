@@ -42,13 +42,6 @@ internal data class NewChatMessage(
     val body: String,
 )
 
-@Serializable
-internal data class SubmitReportParams(
-    @SerialName("target_message_id") val messageId: String,
-    @SerialName("target_reason") val reason: String,
-    @SerialName("target_details") val details: String? = null,
-)
-
 enum class ChatConnectionState {
     Connecting,
     Online,
