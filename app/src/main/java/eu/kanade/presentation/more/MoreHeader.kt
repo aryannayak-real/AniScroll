@@ -17,7 +17,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -42,15 +41,12 @@ import androidx.compose.ui.unit.sp
 import eu.kanade.domain.profile.VisibleUserIdState
 import eu.kanade.tachiyomi.R
 import eu.kanade.tachiyomi.util.system.copyToClipboard
-import mihon.domain.profile.ProfileSyncFailure
-import mihon.domain.profile.ProfileSyncState
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.i18n.stringResource
 
 @Composable
 fun MoreHeader(
     visibleUserId: VisibleUserIdState,
-    profileSyncState: ProfileSyncState,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -84,7 +80,6 @@ fun MoreHeader(
         ) {
             VisibleUserIdCard(
                 visibleUserId = visibleUserId,
-                profileSyncState = profileSyncState,
                 modifier = Modifier
                     .widthIn(max = 560.dp)
                     .fillMaxWidth(),
@@ -98,7 +93,6 @@ fun MoreHeader(
 @Composable
 private fun VisibleUserIdCard(
     visibleUserId: VisibleUserIdState,
-    profileSyncState: ProfileSyncState,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -204,80 +198,14 @@ private fun VisibleUserIdCard(
                         }
                     }
                     Spacer(Modifier.height(8.dp))
-                    ProfileSyncStatus(
-                        state = profileSyncState,
-                        syncedColor = colors.primary,
-                        localColor = colors.onSurfaceVariant,
+                    Text(
+                        text = stringResource(MR.strings.aniscroll_user_id_local_note),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                        fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun ProfileSyncStatus(
-    state: ProfileSyncState,
-    syncedColor: Color,
-    localColor: Color,
-) {
-    val synced = state == ProfileSyncState.Synced
-    val syncing = state == ProfileSyncState.Syncing
-    val label = when {
-        synced -> stringResource(MR.strings.aniscroll_user_id_synced)
-        syncing -> stringResource(MR.strings.aniscroll_user_id_syncing)
-        else -> stringResource(MR.strings.aniscroll_user_id_local_only)
-    }
-    val reason = when (state) {
-        ProfileSyncState.Disabled -> stringResource(MR.strings.aniscroll_user_id_sync_disabled)
-        ProfileSyncState.LocalOnly,
-        ProfileSyncState.Syncing,
-        ProfileSyncState.Synced -> null
-        is ProfileSyncState.Failed -> when (state.reason) {
-            ProfileSyncFailure.Offline -> stringResource(MR.strings.aniscroll_user_id_sync_offline)
-            ProfileSyncFailure.Server -> stringResource(MR.strings.aniscroll_user_id_sync_server)
-            ProfileSyncFailure.Configuration -> stringResource(MR.strings.aniscroll_user_id_sync_configuration)
-            ProfileSyncFailure.Migration -> stringResource(MR.strings.aniscroll_user_id_sync_migration)
-            ProfileSyncFailure.Auth -> stringResource(MR.strings.aniscroll_user_id_sync_auth)
-            ProfileSyncFailure.Conflict -> stringResource(MR.strings.aniscroll_user_id_sync_conflict)
-            ProfileSyncFailure.SessionExpired -> stringResource(MR.strings.aniscroll_user_id_sync_session_expired)
-            ProfileSyncFailure.InvalidVisibleId -> stringResource(MR.strings.aniscroll_user_id_sync_invalid)
-            ProfileSyncFailure.Storage -> stringResource(MR.strings.aniscroll_user_id_sync_storage)
-            ProfileSyncFailure.Unexpected -> stringResource(MR.strings.aniscroll_user_id_sync_unexpected)
-        }
-    }
-
-    if (syncing) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            CircularProgressIndicator(
-                modifier = Modifier.size(14.dp),
-                color = localColor,
-                strokeWidth = 2.dp,
-            )
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = label,
-                style = MaterialTheme.typography.labelLarge,
-                color = localColor,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-    } else {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (synced) syncedColor else localColor,
-            fontWeight = FontWeight.SemiBold,
-        )
-    }
-    reason?.let {
-        Spacer(Modifier.height(2.dp))
-        Text(
-            text = it,
-            style = MaterialTheme.typography.bodySmall,
-            color = localColor,
-        )
     }
 }

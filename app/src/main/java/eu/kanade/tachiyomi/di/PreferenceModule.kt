@@ -24,7 +24,6 @@ import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
 import mihon.data.profile.ProfilePreferenceStore
-import mihon.data.profile.SupabaseSessionStore
 import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.storage.AndroidStorageFolderProvider
@@ -42,7 +41,7 @@ import uy.kohesive.injekt.api.get
 
 class PreferenceModule(val app: Application) : InjektModule {
 
-    // Keep AniScroll identity/session data out of the large general preferences file.
+    // Keep the AniScroll local identity out of the large general preferences file.
     private val legacyPreferenceStore = AndroidPreferenceStore(app)
     private val profilePreferenceStore = ProfilePreferenceStore(
         primary = AndroidPreferenceStore(
@@ -137,9 +136,6 @@ class PreferenceModule(val app: Application) : InjektModule {
         }
         addSingletonFactory {
             VisibleUserIdRepository(profilePreferenceStore)
-        }
-        addSingletonFactory {
-            SupabaseSessionStore(profilePreferenceStore)
         }
         // AM (CONNECTIONS) -->
         addSingletonFactory { ConnectionsPreferences(get()) }

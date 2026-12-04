@@ -16,10 +16,8 @@ import chimahon.novel.ui.reader.NovelReaderActivity
 import chimahon.ocr.LensClient
 import chimahon.ocr.OcrCacheManager
 import dataanime.Animehistory
-import eu.kanade.domain.profile.ProfileSyncRepository
 import eu.kanade.domain.track.store.DelayedAnimeTrackingStore
 import eu.kanade.domain.track.store.DelayedTrackingStore
-import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.animeextension.AnimeExtensionManager
 import eu.kanade.tachiyomi.animesource.AndroidAnimeSourceManager
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
@@ -61,13 +59,9 @@ import exh.eh.EHentaiUpdateHelper
 import io.requery.android.database.sqlite.RequerySQLiteOpenHelperFactory
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.protobuf.ProtoBuf
-import mihon.data.profile.SupabaseAuthClient
-import mihon.data.profile.SupabaseConfig
-import mihon.data.profile.SupabaseProfileService
 import nl.adaptivity.xmlutil.XmlDeclMode.Charset
 import nl.adaptivity.xmlutil.core.XmlVersion
 import nl.adaptivity.xmlutil.serialization.XML
-import okhttp3.OkHttpClient
 import tachiyomi.core.common.storage.AndroidStorageFolderProvider
 import tachiyomi.core.common.storage.UniFileTempFileManager
 import tachiyomi.data.AndroidDatabaseHandler
@@ -109,7 +103,6 @@ import uy.kohesive.injekt.api.InjektRegistrar
 import uy.kohesive.injekt.api.addSingleton
 import uy.kohesive.injekt.api.addSingletonFactory
 import uy.kohesive.injekt.api.get
-import java.util.concurrent.TimeUnit
 
 class AppModule(val app: Application) : InjektModule {
 
@@ -251,25 +244,6 @@ class AppModule(val app: Application) : InjektModule {
 
         addSingletonFactory { NetworkHelper(app, get(), get()) }
         addSingletonFactory { JavaScriptEngine(app) }
-
-        // Dedicated client for Supabase auth/profile traffic. It deliberately
-        // omits NetworkHelper's header logging and cookie jar.
-        addSingletonFactory {
-            OkHttpClient.Builder()
-                .connectTimeout(30, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .writeTimeout(30, TimeUnit.SECONDS)
-                .build()
-        }
-        addSingletonFactory {
-            SupabaseConfig(
-                url = BuildConfig.SUPABASE_URL,
-                publishableKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY,
-            )
-        }
-        addSingletonFactory { SupabaseAuthClient(get(), get()) }
-        addSingletonFactory { SupabaseProfileService(get(), get()) }
-        addSingletonFactory { ProfileSyncRepository(get(), get(), get(), get(), get()) }
 
         addSingletonFactory<SourceManager> { AndroidSourceManager(app, get(), get()) }
         addSingletonFactory<AnimeSourceManager> { AndroidAnimeSourceManager(app, get(), get()) }

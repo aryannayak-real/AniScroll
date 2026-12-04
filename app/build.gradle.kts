@@ -3,7 +3,6 @@ import mihon.buildlogic.Config
 import mihon.buildlogic.getBuildTime
 import mihon.buildlogic.getCommitCount
 import mihon.buildlogic.getGitSha
-import java.util.Properties
 
 plugins {
     id("mihon.android.application")
@@ -19,25 +18,6 @@ val hasLocalOcr = file("../chimahon-local-ocr/build.gradle.kts").exists()
 val releaseVersionName = providers.gradleProperty("releaseVersionName").orNull
 val releaseVersionCode = providers.gradleProperty("releaseVersionCode").orNull?.toIntOrNull()
 
-val localProperties = Properties().apply {
-    rootProject.file("local.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
-}
-
-fun supabaseConfigValue(environmentName: String, propertyName: String): String {
-    return providers.environmentVariable(environmentName).orNull
-        ?.trim()
-        ?.takeIf { it.isNotEmpty() }
-        ?: localProperties.getProperty(propertyName)?.trim().orEmpty()
-}
-
-fun String.asBuildConfigString(): String = "\"${replace("\\", "\\\\").replace("\"", "\\\"")}\""
-
-val supabaseUrl = supabaseConfigValue("SUPABASE_URL", "supabase.url")
-val supabasePublishableKey = supabaseConfigValue(
-    "SUPABASE_PUBLISHABLE_KEY",
-    "supabase.publishableKey",
-)
-
 android {
     namespace = "eu.kanade.tachiyomi"
 
@@ -52,8 +32,6 @@ android {
         buildConfigField("String", "BUILD_TIME", "\"${getBuildTime(useLastCommitTime = false)}\"")
         buildConfigField("boolean", "UPDATER_ENABLED", enableUpdater.toString())
         buildConfigField("boolean", "HAS_LOCAL_OCR", hasLocalOcr.toString())
-        buildConfigField("String", "SUPABASE_URL", supabaseUrl.asBuildConfigString())
-        buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", supabasePublishableKey.asBuildConfigString())
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -207,29 +185,6 @@ android {
         abortOnError = false
         checkReleaseBuilds = false
     }
-}
-
-// Never let a release build package a service-role/secret key. CI checks this
-// too, but local release builds must not rely on CI to catch it.
-val validateSupabasePublishableKey = tasks.register("validateSupabasePublishableKey") {
-    group = "verification"
-    description = "Reject non-publishable Supabase keys in release builds."
-    doLast {
-        if (supabasePublishableKey.isNotBlank() && !supabasePublishableKey.startsWith("sb_publishable_")) {
-            throw GradleException(
-                "SUPABASE_PUBLISHABLE_KEY must be a Supabase publishable key starting with 'sb_publishable_'",
-            )
-        }
-    }
-}
-
-val releaseTaskPrefixes = listOf("assemble", "bundle", "install", "package")
-val releaseVariantSuffixes = listOf("Release", "ReleaseTest", "Foss", "Preview", "Benchmark")
-tasks.matching { task ->
-    releaseTaskPrefixes.any { task.name.startsWith(it) } &&
-        releaseVariantSuffixes.any { task.name.endsWith(it) }
-}.configureEach {
-    dependsOn(validateSupabasePublishableKey)
 }
 
 // Packing the app's many class files costs more than recompiling a local debug edit.

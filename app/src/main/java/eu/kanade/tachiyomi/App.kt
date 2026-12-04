@@ -42,7 +42,6 @@ import eu.kanade.domain.DomainModule
 import eu.kanade.domain.KMKDomainModule
 import eu.kanade.domain.SYDomainModule
 import eu.kanade.domain.base.BasePreferences
-import eu.kanade.domain.profile.ProfileSyncRepository
 import eu.kanade.domain.sync.SyncPreferences
 import eu.kanade.domain.ui.UiPreferences
 import eu.kanade.domain.ui.model.setAppCompatDelegateThemeMode
@@ -242,15 +241,6 @@ class App : Application(), DefaultLifecycleObserver, SingletonImageLoader.Factor
             chimahon.DictionaryRepository.ensureDictionaryTypes(dictionariesDir)
         }
 
-        // Link the local visible ID to an anonymous Supabase user without
-        // blocking startup. Failures leave the local ID untouched. The crash
-        // handler runs in its own process and must not race the main process
-        // against the same preference file/session.
-        if (processName == packageName) {
-            scope.launch(Dispatchers.IO) {
-                Injekt.get<ProfileSyncRepository>().requestSync()
-            }
-        }
         // Chimahon <--
     }
 

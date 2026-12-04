@@ -54,24 +54,6 @@ jobs:
             exit 1
           fi
 
-      - name: Validate Supabase configuration
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          set -e
-          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
-            echo "::error::SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY repository secrets must be set"
-            exit 1
-          fi
-          case "$SUPABASE_PUBLISHABLE_KEY" in
-            sb_publishable_*) ;;
-            *)
-              echo "::error::SUPABASE_PUBLISHABLE_KEY must be a Supabase publishable key"
-              exit 1
-              ;;
-          esac
-
       - name: Checkout submodules
         env:
           GH_PAT: ${{ secrets.GH_PAT }}
@@ -105,9 +87,6 @@ jobs:
 
       - name: Build production APKs
         shell: bash
-        env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
           # Maven Central occasionally rate-limits shared GitHub runner IPs with HTTP 429.
           # Retry rather than failing on a transient dependency download error.
