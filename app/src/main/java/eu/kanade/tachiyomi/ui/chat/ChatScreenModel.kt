@@ -1,5 +1,7 @@
 package eu.kanade.tachiyomi.ui.chat
 
+import android.app.Application
+import android.content.Context
 import cafe.adriel.voyager.core.model.ScreenModel
 import cafe.adriel.voyager.core.model.screenModelScope
 import eu.kanade.tachiyomi.data.chat.ChatConnectionState
@@ -22,10 +24,14 @@ import uy.kohesive.injekt.api.get
 
 data class ChatUiState(
     val configured: Boolean = true,
+    val showWelcome: Boolean = true,
     val bootstrapping: Boolean = true,
     val loadingMessages: Boolean = false,
     val sending: Boolean = false,
+    val reporting: Boolean = false,
     val error: String? = null,
+    val notice: String? = null,
+    val reportedMessageIds: Set<String> = emptySet(),
     val profile: ChatProfile? = null,
     val rooms: List<ChatRoom> = emptyList(),
     val roomId: String? = null,
@@ -40,13 +46,26 @@ class ChatScreenModel(
     private val repository: ChatRepository = Injekt.get(),
 ) : ScreenModel {
 
-    private val _state = MutableStateFlow(ChatUiState(configured = repository.isConfigured))
+    private val preferences = Injekt.get<Application>()
+        .getSharedPreferences(CHAT_PREFERENCES, Context.MODE_PRIVATE)
+
+    private val _state = MutableStateFlow(
+        ChatUiState(
+            configured = repository.isConfigured,
+            showWelcome = !preferences.getBoolean(WELCOME_SEEN_KEY, false),
+        ),
+    )
     val state: StateFlow<ChatUiState> = _state.asStateFlow()
 
     private var eventJob: Job? = null
 
     init {
         screenModelScope.launch { bootstrap() }
+    }
+
+    fun continueToChat() {
+        preferences.edit().putBoolean(WELCOME_SEEN_KEY, true).apply()
+        _state.update { it.copy(showWelcome = false) }
     }
 
     private suspend fun bootstrap() {
@@ -220,18 +239,59 @@ class ChatScreenModel(
         }
     }
 
+    fun report(messageId: String, reason: String, details: String?) {
+        if (_state.value.reporting || messageId in _state.value.reportedMessageIds) return
+
+        screenModelScope.launch {
+            _state.update { it.copy(reporting = true, error = null, notice = null) }
+            try {
+                repository.report(messageId, reason, details)
+                _state.update { state ->
+                    state.copy(
+                        reporting = false,
+                        reportedMessageIds = state.reportedMessageIds + messageId,
+                        notice = "Report sent for review. Thank you.",
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                _state.update {
+                    it.copy(
+                        reporting = false,
+                        error = e.message ?: "Could not send the report.",
+                    )
+                }
+            }
+        }
+    }
+
     fun dismissError() {
         _state.update { it.copy(error = null) }
     }
 
+    fun dismissNotice() {
+        _state.update { it.copy(notice = null) }
+    }
+
     fun retry() {
         eventJob?.cancel()
-        _state.update { ChatUiState(configured = repository.isConfigured) }
+        _state.update {
+            ChatUiState(
+                configured = repository.isConfigured,
+                showWelcome = !preferences.getBoolean(WELCOME_SEEN_KEY, false),
+            )
+        }
         screenModelScope.launch { bootstrap() }
     }
 
     override fun onDispose() {
         eventJob?.cancel()
         super.onDispose()
+    }
+
+    private companion object {
+        const val CHAT_PREFERENCES = "aniscroll_chat"
+        const val WELCOME_SEEN_KEY = "welcome_seen"
     }
 }

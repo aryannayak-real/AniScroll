@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.ui.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,13 +22,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledIconButton
@@ -37,6 +43,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,6 +52,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -83,11 +91,14 @@ class ChatScreen : Screen() {
         ChatScreenContent(
             state = state,
             onBack = navigator::pop,
+            onContinue = screenModel::continueToChat,
             onSelectRoom = screenModel::selectRoom,
             onSend = screenModel::send,
             onDelete = screenModel::delete,
+            onReport = screenModel::report,
             onRetry = screenModel::retry,
             onDismissError = screenModel::dismissError,
+            onDismissNotice = screenModel::dismissNotice,
         )
     }
 }
@@ -96,11 +107,14 @@ class ChatScreen : Screen() {
 private fun ChatScreenContent(
     state: ChatUiState,
     onBack: () -> Unit,
+    onContinue: () -> Unit,
     onSelectRoom: (String) -> Unit,
     onSend: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onReport: (String, String, String?) -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
+    onDismissNotice: () -> Unit,
 ) {
     Scaffold(
         topBar = { scrollBehavior ->
@@ -119,6 +133,7 @@ private fun ChatScreenContent(
                 .imePadding(),
         ) {
             when {
+                state.showWelcome -> ChatWelcome(onContinue = onContinue)
                 state.bootstrapping -> LoadingScreen()
                 !state.configured || state.roomId == null -> ChatUnavailable(
                     message = state.error ?: stringResource(MR.strings.chat_no_rooms),
@@ -130,11 +145,102 @@ private fun ChatScreenContent(
                     onSelectRoom = onSelectRoom,
                     onSend = onSend,
                     onDelete = onDelete,
+                    onReport = onReport,
                     onRetry = onRetry,
                     onDismissError = onDismissError,
+                    onDismissNotice = onDismissNotice,
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ChatWelcome(onContinue: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        ) {
+            Box(
+                modifier = Modifier.size(64.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = "AS",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold,
+                )
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Text(
+            text = stringResource(MR.strings.chat_welcome_title),
+            style = MaterialTheme.typography.headlineSmall,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = stringResource(MR.strings.chat_welcome_intro),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+
+        Spacer(Modifier.height(20.dp))
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                ChatWelcomeRule(stringResource(MR.strings.chat_welcome_rule_respect))
+                ChatWelcomeRule(stringResource(MR.strings.chat_welcome_rule_spam))
+                ChatWelcomeRule(stringResource(MR.strings.chat_welcome_rule_spoilers))
+                ChatWelcomeRule(stringResource(MR.strings.chat_welcome_rule_report))
+            }
+        }
+
+        Spacer(Modifier.height(20.dp))
+        Button(
+            onClick = onContinue,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(48.dp),
+        ) {
+            Text(stringResource(MR.strings.chat_welcome_continue))
+        }
+    }
+}
+
+@Composable
+private fun ChatWelcomeRule(text: String) {
+    Row(
+        verticalAlignment = Alignment.Top,
+        horizontalArrangement = Arrangement.spacedBy(9.dp),
+    ) {
+        Text(
+            text = "•",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.primary,
+        )
+        Text(
+            text = text,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -144,9 +250,13 @@ private fun ChatBody(
     onSelectRoom: (String) -> Unit,
     onSend: (String) -> Unit,
     onDelete: (String) -> Unit,
+    onReport: (String, String, String?) -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
+    onDismissNotice: () -> Unit,
 ) {
+    var reportTarget by remember { mutableStateOf<ChatMessage?>(null) }
+
     Column(
         modifier = Modifier.fillMaxSize(),
     ) {
@@ -193,7 +303,9 @@ private fun ChatBody(
                         MessageBubble(
                             message = message,
                             own = message.senderId == state.profile?.id,
+                            reported = message.id in state.reportedMessageIds,
                             onDelete = { onDelete(message.id) },
+                            onReport = { reportTarget = message },
                         )
                     }
                 }
@@ -208,10 +320,29 @@ private fun ChatBody(
             )
         }
 
+        state.notice?.let { message ->
+            NoticeBanner(
+                message = message,
+                onDismiss = onDismissNotice,
+            )
+        }
+
         ChatComposer(
             sending = state.sending,
             enabled = !state.loadingMessages,
             onSend = onSend,
+        )
+    }
+
+    reportTarget?.let { message ->
+        ReportMessageDialog(
+            message = message,
+            reporting = state.reporting,
+            onDismiss = { if (!state.reporting) reportTarget = null },
+            onSubmit = { reason, details ->
+                onReport(message.id, reason, details)
+                reportTarget = null
+            },
         )
     }
 }
@@ -287,7 +418,9 @@ private fun RoomSelector(
 private fun MessageBubble(
     message: ChatMessage,
     own: Boolean,
+    reported: Boolean,
     onDelete: () -> Unit,
+    onReport: () -> Unit,
 ) {
     val senderName = if (own) {
         stringResource(MR.strings.chat_you)
@@ -352,7 +485,7 @@ private fun MessageBubble(
                     modifier = Modifier.padding(
                         start = 12.dp,
                         top = 8.dp,
-                        end = if (own) 4.dp else 12.dp,
+                        end = 4.dp,
                         bottom = 8.dp,
                     ),
                     verticalAlignment = Alignment.Bottom,
@@ -371,6 +504,20 @@ private fun MessageBubble(
                                 imageVector = Icons.Outlined.Delete,
                                 contentDescription = stringResource(MR.strings.chat_delete),
                                 modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    } else {
+                        IconButton(
+                            onClick = onReport,
+                            enabled = !reported,
+                            modifier = Modifier.size(32.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Flag,
+                                contentDescription = stringResource(
+                                    if (reported) MR.strings.chat_reported else MR.strings.chat_report,
+                                ),
+                                modifier = Modifier.size(17.dp),
                             )
                         }
                     }
@@ -478,6 +625,123 @@ private fun ErrorBanner(
             }
         }
     }
+}
+
+@Composable
+private fun NoticeBanner(
+    message: String,
+    onDismiss: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.secondaryContainer,
+        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, top = 6.dp, end = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = message,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+            )
+            TextButton(
+                onClick = onDismiss,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
+            ) {
+                Text(stringResource(MR.strings.chat_dismiss))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ReportMessageDialog(
+    message: ChatMessage,
+    reporting: Boolean,
+    onDismiss: () -> Unit,
+    onSubmit: (String, String?) -> Unit,
+) {
+    val reasons = listOf(
+        stringResource(MR.strings.chat_report_spam),
+        stringResource(MR.strings.chat_report_harassment),
+        stringResource(MR.strings.chat_report_hate),
+        stringResource(MR.strings.chat_report_sexual),
+        stringResource(MR.strings.chat_report_other),
+    )
+    var reason by remember(message.id) { mutableStateOf(reasons.first()) }
+    var details by remember(message.id) { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(MR.strings.chat_report)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = stringResource(MR.strings.chat_report_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                reasons.forEach { option ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = !reporting) { reason = option }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(
+                            selected = reason == option,
+                            onClick = { reason = option },
+                            enabled = !reporting,
+                        )
+                        Text(
+                            text = option,
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = {
+                        if (it.length <= ChatRepository.MAX_REPORT_DETAILS_LENGTH) {
+                            details = it
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(MR.strings.chat_report_details_hint)) },
+                    maxLines = 3,
+                    enabled = !reporting,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSubmit(reason, details.ifBlank { null }) },
+                enabled = !reporting,
+            ) {
+                Text(stringResource(MR.strings.chat_report_send))
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = onDismiss,
+                enabled = !reporting,
+            ) {
+                Text(stringResource(MR.strings.chat_report_cancel))
+            }
+        },
+    )
 }
 
 @Composable

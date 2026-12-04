@@ -9,6 +9,7 @@ import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.exception.PostgrestRestException
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.postgrest.query.Order
 import io.github.jan.supabase.realtime.PostgresAction
 import io.github.jan.supabase.realtime.Realtime
@@ -208,6 +209,27 @@ class ChatRepository(
         }
     }
 
+    suspend fun report(messageId: String, reason: String, details: String?) {
+        ensureProfile()
+        val trimmedReason = reason.trim()
+        if (trimmedReason.isEmpty()) {
+            throw ChatException("Choose a reason for the report.")
+        }
+
+        try {
+            requireClient().postgrest.rpc(
+                "submit_report",
+                SubmitReportParams(
+                    messageId = messageId,
+                    reason = trimmedReason,
+                    details = details?.trim()?.takeIf { it.isNotEmpty() }?.take(MAX_REPORT_DETAILS_LENGTH),
+                ),
+            )
+        } catch (e: Throwable) {
+            throw e.toFriendlyChatException()
+        }
+    }
+
     /**
      * Realtime events for one room. Only collect this while the chat screen is
      * visible; cancelling the collector unsubscribes and closes the channel.
@@ -320,5 +342,6 @@ class ChatRepository(
 
     companion object {
         const val MAX_MESSAGE_LENGTH = 2000
+        const val MAX_REPORT_DETAILS_LENGTH = 500
     }
 }
