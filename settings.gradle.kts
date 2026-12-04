@@ -45,8 +45,12 @@ dependencyResolutionManagement {
     }
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
-        mavenCentral()
+        // Resolve AndroidX/Compose artifacts from Google first, then use Google's
+        // Maven Central mirror to avoid the HTTP 429 rate limits that shared
+        // GitHub runner IPs can hit on repo.maven.apache.org.
         google()
+        maven(url = "https://maven-central.storage-download.googleapis.com/maven2/")
+        mavenCentral()
         maven(url = "https://www.jitpack.io")
     }
 }

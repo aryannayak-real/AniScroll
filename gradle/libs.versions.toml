@@ -4,6 +4,8 @@ newpipe-extractor = "v0.26.4"
 leakcanary = "2.14"
 moko = "0.26.4"
 okhttp_version = "5.3.2"
+supabase = "3.9.0"
+ktor = "3.6.0"
 shizuku_version = "13.1.5"
 sqldelight = "2.2.1"
 sqlite = "2.6.2"
@@ -36,6 +38,11 @@ okhttp-brotli = { module = "com.squareup.okhttp3:okhttp-brotli", version.ref = "
 okhttp-dnsoverhttps = { module = "com.squareup.okhttp3:okhttp-dnsoverhttps", version.ref = "okhttp_version" }
 okhttp-zstd = { module = "com.squareup.okhttp3:okhttp-zstd", version.ref = "okhttp_version" }
 okio = "com.squareup.okio:okio:3.17.0"
+
+supabase-auth = { module = "io.github.jan-tennert.supabase:auth-kt", version.ref = "supabase" }
+supabase-postgrest = { module = "io.github.jan-tennert.supabase:postgrest-kt", version.ref = "supabase" }
+supabase-realtime = { module = "io.github.jan-tennert.supabase:realtime-kt", version.ref = "supabase" }
+ktor-client-cio = { module = "io.ktor:ktor-client-cio", version.ref = "ktor" }
 
 conscrypt-android = "org.conscrypt:conscrypt-android:2.5.3"
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }

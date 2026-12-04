@@ -18,6 +18,7 @@ import chimahon.ocr.OcrCacheManager
 import dataanime.Animehistory
 import eu.kanade.domain.track.store.DelayedAnimeTrackingStore
 import eu.kanade.domain.track.store.DelayedTrackingStore
+import eu.kanade.tachiyomi.BuildConfig
 import eu.kanade.tachiyomi.animeextension.AnimeExtensionManager
 import eu.kanade.tachiyomi.animesource.AndroidAnimeSourceManager
 import eu.kanade.tachiyomi.data.BackupRestoreStatus
@@ -31,6 +32,7 @@ import eu.kanade.tachiyomi.data.cache.AnimeCoverCache
 import eu.kanade.tachiyomi.data.cache.ChapterCache
 import eu.kanade.tachiyomi.data.cache.CoverCache
 import eu.kanade.tachiyomi.data.cache.PagePreviewCache
+import eu.kanade.tachiyomi.data.chat.ChatRepository
 import eu.kanade.tachiyomi.data.connections.ConnectionsManager
 import eu.kanade.tachiyomi.data.download.DownloadCache
 import eu.kanade.tachiyomi.data.download.DownloadManager
@@ -352,6 +354,14 @@ class AppModule(val app: Application) : InjektModule {
         // AM (CONNECTIONS) -->
         addSingletonFactory { ConnectionsManager() }
         // <-- AM (CONNECTIONS)
+
+        addSingletonFactory {
+            ChatRepository(
+                visibleUserIdRepository = get(),
+                supabaseUrl = BuildConfig.ANISCROLL_SUPABASE_URL,
+                supabaseKey = BuildConfig.ANISCROLL_SUPABASE_KEY,
+            )
+        }
 
         // Asynchronously init expensive components for a faster cold start
         ContextCompat.getMainExecutor(app).execute {

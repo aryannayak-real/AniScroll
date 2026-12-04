@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.FlipToBack
+import androidx.compose.material.icons.outlined.Forum
 import androidx.compose.material.icons.outlined.SelectAll
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
@@ -58,6 +59,7 @@ fun LibraryToolbar(
     updateLibraryTitle: String? = null,
     onClickBrowseSources: (() -> Unit)? = null,
     browseSourcesTitle: String? = null,
+    onClickChat: (() -> Unit)? = null,
 ) = when {
     selectedCount > 0 -> LibrarySelectionToolbar(
         selectedCount = selectedCount,
@@ -89,6 +91,7 @@ fun LibraryToolbar(
         updateLibraryTitle = updateLibraryTitle,
         onClickBrowseSources = onClickBrowseSources,
         browseSourcesTitle = browseSourcesTitle,
+        onClickChat = onClickChat,
     )
 }
 
@@ -117,6 +120,7 @@ private fun LibraryRegularToolbar(
     updateLibraryTitle: String? = null,
     onClickBrowseSources: (() -> Unit)? = null,
     browseSourcesTitle: String? = null,
+    onClickChat: (() -> Unit)? = null,
 ) {
     val context = LocalContext.current
     val pillAlpha = if (isSystemInDarkTheme()) 0.12f else 0.08f
@@ -156,6 +160,17 @@ private fun LibraryRegularToolbar(
                         onClick = onClickRefresh,
                     ),
                 ).builder().apply {
+                    val chatAction = onClickChat
+                    if (chatAction != null) {
+                        add(
+                            0,
+                            AppBar.Action(
+                                title = stringResource(MR.strings.chat),
+                                icon = Icons.Outlined.Forum,
+                                onClick = chatAction,
+                            ),
+                        )
+                    }
                     if (isSyncEnabled && onClickSyncNow != null) {
                         add(
                             AppBar.OverflowAction(

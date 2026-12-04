@@ -17,6 +17,8 @@ val enableUpdater = Config.enableUpdater
 val hasLocalOcr = file("../chimahon-local-ocr/build.gradle.kts").exists()
 val releaseVersionName = providers.gradleProperty("releaseVersionName").orNull
 val releaseVersionCode = providers.gradleProperty("releaseVersionCode").orNull?.toIntOrNull()
+val aniscrollSupabaseUrl = providers.gradleProperty("aniscrollSupabaseUrl").orElse("").get()
+val aniscrollSupabasePublishableKey = providers.gradleProperty("aniscrollSupabasePublishableKey").orElse("").get()
 
 android {
     namespace = "eu.kanade.tachiyomi"
@@ -32,6 +34,8 @@ android {
         buildConfigField("String", "BUILD_TIME", "\"${getBuildTime(useLastCommitTime = false)}\"")
         buildConfigField("boolean", "UPDATER_ENABLED", enableUpdater.toString())
         buildConfigField("boolean", "HAS_LOCAL_OCR", hasLocalOcr.toString())
+        buildConfigField("String", "ANISCROLL_SUPABASE_URL", "\"$aniscrollSupabaseUrl\"")
+        buildConfigField("String", "ANISCROLL_SUPABASE_KEY", "\"$aniscrollSupabasePublishableKey\"")
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -216,6 +220,17 @@ kotlin {
     }
 }
 
+// Keep AndroidX Lifecycle aligned with the app's lifecycle catalog. The
+// Supabase auth/browser dependency graph can otherwise upgrade Lifecycle to
+// 2.11, which requires compileSdk 37 while this app still targets 36.
+configurations.configureEach {
+    resolutionStrategy.eachDependency {
+        if (requested.group == "androidx.lifecycle") {
+            useVersion("2.10.0")
+        }
+    }
+}
+
 dependencies {
     implementation(projects.chimahon)
 
@@ -299,6 +314,12 @@ dependencies {
     implementation(libs.bundles.okhttp)
     implementation(libs.okio)
     implementation(libs.conscrypt.android) // TLS 1.3 support for Android < 10
+
+    // AniScroll Chat backend
+    implementation(libs.supabase.auth)
+    implementation(libs.supabase.postgrest)
+    implementation(libs.supabase.realtime)
+    implementation(libs.ktor.client.cio)
 
     // Data serialization (JSON, protobuf, xml)
     implementation(kotlinx.bundles.serialization)
