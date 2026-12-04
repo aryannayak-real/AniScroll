@@ -1,6 +1,7 @@
 package eu.kanade.tachiyomi.di
 
 import android.app.Application
+import android.content.Context
 import chimahon.novel.data.NovelReaderSettings
 import eu.kanade.domain.base.BasePreferences
 import eu.kanade.domain.connections.service.ConnectionsPreferences
@@ -22,6 +23,7 @@ import eu.kanade.tachiyomi.ui.player.settings.PlayerPreferences
 import eu.kanade.tachiyomi.ui.player.settings.SubtitlePreferences
 import eu.kanade.tachiyomi.ui.reader.setting.ReaderPreferences
 import eu.kanade.tachiyomi.util.system.isDebugBuildType
+import mihon.data.profile.ProfilePreferenceStore
 import mihon.data.profile.SupabaseSessionStore
 import tachiyomi.core.common.preference.AndroidPreferenceStore
 import tachiyomi.core.common.preference.PreferenceStore
@@ -40,9 +42,19 @@ import uy.kohesive.injekt.api.get
 
 class PreferenceModule(val app: Application) : InjektModule {
 
+    // Keep AniScroll identity/session data out of the large general preferences file.
+    private val legacyPreferenceStore = AndroidPreferenceStore(app)
+    private val profilePreferenceStore = ProfilePreferenceStore(
+        primary = AndroidPreferenceStore(
+            app,
+            app.getSharedPreferences(PROFILE_PREFERENCES_NAME, Context.MODE_PRIVATE),
+        ),
+        legacy = legacyPreferenceStore,
+    )
+
     override fun InjektRegistrar.registerInjectables() {
         addSingletonFactory<PreferenceStore> {
-            AndroidPreferenceStore(app)
+            legacyPreferenceStore
         }
         addSingletonFactory {
             NetworkPreferences(
@@ -124,10 +136,10 @@ class PreferenceModule(val app: Application) : InjektModule {
             BasePreferences(app, get())
         }
         addSingletonFactory {
-            VisibleUserIdRepository(get())
+            VisibleUserIdRepository(profilePreferenceStore)
         }
         addSingletonFactory {
-            SupabaseSessionStore(get())
+            SupabaseSessionStore(profilePreferenceStore)
         }
         // AM (CONNECTIONS) -->
         addSingletonFactory { ConnectionsPreferences(get()) }
@@ -136,5 +148,9 @@ class PreferenceModule(val app: Application) : InjektModule {
         addSingletonFactory {
             SyncPreferences(get())
         }
+    }
+
+    private companion object {
+        const val PROFILE_PREFERENCES_NAME = "aniscroll_profile"
     }
 }

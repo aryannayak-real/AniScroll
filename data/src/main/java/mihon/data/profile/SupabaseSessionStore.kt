@@ -4,7 +4,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import logcat.LogPriority
 import tachiyomi.core.common.preference.Preference
-import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.system.logcat
 
 sealed interface SessionLoadResult {
@@ -17,13 +16,14 @@ sealed interface SessionLoadResult {
 }
 
 /**
- * Stores the anonymous Supabase session in app-private preferences.
+ * Stores the anonymous Supabase session in the dedicated app-private profile
+ * preferences.
  *
  * The key uses the app-state prefix, so backup creation excludes it along with
  * the local visible ID.
  */
 class SupabaseSessionStore(
-    private val preferenceStore: PreferenceStore,
+    private val preferenceStore: ProfilePreferenceStore,
 ) {
     private val json = Json {
         ignoreUnknownKeys = true
@@ -34,8 +34,8 @@ class SupabaseSessionStore(
     }
 
     fun load(): SessionLoadResult {
-        val stored = try {
-            preferenceStore.getAll()[preferenceKey]
+        val raw = try {
+            preferenceStore.readString(preferenceKey)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {
@@ -43,7 +43,6 @@ class SupabaseSessionStore(
             return SessionLoadResult.Invalid
         } ?: return SessionLoadResult.Missing
 
-        val raw = stored as? String ?: return SessionLoadResult.Invalid
         // A present but blank value is corrupt, not the same as never having a
         // session. Treating it as missing would silently create a new user.
         if (raw.isBlank()) return SessionLoadResult.Invalid
@@ -70,7 +69,7 @@ class SupabaseSessionStore(
         }
 
         return try {
-            preferenceStore.setStringDurably(preferenceKey, encoded)
+            preferenceStore.writeStringDurably(preferenceKey, encoded)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Throwable) {

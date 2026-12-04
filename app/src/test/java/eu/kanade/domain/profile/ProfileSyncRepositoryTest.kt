@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import mihon.data.profile.ProfilePreferenceStore
 import mihon.data.profile.SessionLoadResult
 import mihon.data.profile.SupabaseAuthClient
 import mihon.data.profile.SupabaseConfig
@@ -89,6 +90,50 @@ class ProfileSyncRepositoryTest {
         repository(store, secondServer).ensureLinked() shouldBe ProfileSyncState.Synced
 
         secondServer.requests.map { it.url.encodedPath } shouldBe listOf("/rest/v1/profiles")
+    }
+
+    @Test
+    fun `legacy session is migrated and reused`() = runBlocking {
+        val primary = ProfileFakePreferenceStore(
+            mapOf(VisibleUserIdRepository.preferenceKey to "legacy-id-123"),
+        )
+        val legacy = ProfileFakePreferenceStore()
+        SupabaseSessionStore(legacy.asProfileStore()).save(
+            SupabaseSession(
+                accessToken = "access-token",
+                refreshToken = "refresh-token",
+                expiresAtEpochSeconds = 3_000,
+                userId = "user-1",
+                isAnonymous = true,
+            ),
+        )
+        val server = FakeSupabaseServer()
+        server.reply(200, profileBody("legacy-id-123"))
+
+        val repository = repository(ProfilePreferenceStore(primary, legacy), server)
+        repository.ensureLinked() shouldBe ProfileSyncState.Synced
+
+        server.requests.map { it.url.encodedPath } shouldBe listOf("/rest/v1/profiles")
+        primary.values[SupabaseSessionKey] shouldBe legacy.values[SupabaseSessionKey]
+        legacy.values[SupabaseSessionKey] shouldBe primary.values[SupabaseSessionKey]
+    }
+
+    @Test
+    fun `invalid legacy session is not replaced and does not sign up`() = runBlocking {
+        val primary = ProfileFakePreferenceStore(
+            mapOf(VisibleUserIdRepository.preferenceKey to "legacy-id-123"),
+        )
+        val legacy = ProfileFakePreferenceStore(
+            mapOf(SupabaseSessionKey to "{not-json"),
+        )
+        val server = FakeSupabaseServer()
+
+        val repository = repository(ProfilePreferenceStore(primary, legacy), server)
+        repository.ensureLinked() shouldBe ProfileSyncState.Failed(ProfileSyncFailure.Storage)
+
+        server.requests shouldBe emptyList()
+        primary.values[SupabaseSessionKey] shouldBe "{not-json"
+        legacy.values[SupabaseSessionKey] shouldBe "{not-json"
     }
 
     @Test
@@ -406,6 +451,18 @@ class ProfileSyncRepositoryTest {
         server: FakeSupabaseServer,
         config: SupabaseConfig = this.config,
         idGenerator: () -> String = { error("A stored id must not be replaced") },
+    ): ProfileSyncRepository = repository(
+        store = store.asProfileStore(),
+        server = server,
+        config = config,
+        idGenerator = idGenerator,
+    )
+
+    private fun repository(
+        store: ProfilePreferenceStore,
+        server: FakeSupabaseServer,
+        config: SupabaseConfig = this.config,
+        idGenerator: () -> String = { error("A stored id must not be replaced") },
     ): ProfileSyncRepository {
         val client = OkHttpClient.Builder()
             .addInterceptor(server)
@@ -413,7 +470,7 @@ class ProfileSyncRepositoryTest {
         return ProfileSyncRepository(
             config = config,
             visibleUserIdRepository = VisibleUserIdRepository(store, idGenerator),
-            sessionStore = sessionStore(store),
+            sessionStore = SupabaseSessionStore(store),
             authClient = SupabaseAuthClient(
                 config = config,
                 client = client,
@@ -427,7 +484,11 @@ class ProfileSyncRepositoryTest {
         )
     }
 
-    private fun sessionStore(store: ProfileFakePreferenceStore) = SupabaseSessionStore(store)
+    private fun sessionStore(store: ProfileFakePreferenceStore) =
+        SupabaseSessionStore(store.asProfileStore())
+
+    private fun ProfileFakePreferenceStore.asProfileStore(): ProfilePreferenceStore =
+        ProfilePreferenceStore(this, ProfileFakePreferenceStore())
 
     private fun storeWithId(id: String) = ProfileFakePreferenceStore(
         mapOf(VisibleUserIdRepository.preferenceKey to id),

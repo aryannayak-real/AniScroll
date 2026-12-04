@@ -4,9 +4,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
+import mihon.data.profile.ProfilePreferenceStore
 import mihon.domain.profile.VisibleUserId
 import tachiyomi.core.common.preference.Preference
-import tachiyomi.core.common.preference.PreferenceStore
 import tachiyomi.core.common.util.system.logcat
 
 sealed interface VisibleUserIdState {
@@ -25,11 +25,12 @@ sealed interface VisibleUserIdState {
  *
  * A stored nonblank value is always preserved, even if it does not match the
  * current generated format. Values are only generated when no usable value is
- * present. Reads are done through [PreferenceStore.getAll] because the normal
- * string preference accessor removes values that have the wrong type.
+ * present. Reads are done through [ProfilePreferenceStore] so a wrong-typed
+ * legacy value is preserved as text and storage failures never generate a new
+ * ID.
  */
 class VisibleUserIdRepository(
-    private val preferenceStore: PreferenceStore,
+    private val preferenceStore: ProfilePreferenceStore,
     private val generateId: () -> String = { VisibleUserId.generate() },
 ) {
 
@@ -67,13 +68,12 @@ class VisibleUserIdRepository(
     }
 
     private fun readStoredValue(): String? {
-        val storedValue = preferenceStore.getAll()[preferenceKey] ?: return null
-        return storedValue as? String ?: storedValue.toString()
+        return preferenceStore.readString(preferenceKey)
     }
 
     private fun persist(id: String): Boolean {
         return try {
-            preferenceStore.setStringDurably(preferenceKey, id)
+            preferenceStore.writeStringDurably(preferenceKey, id)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
