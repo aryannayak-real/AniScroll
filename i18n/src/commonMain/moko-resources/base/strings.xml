@@ -45,7 +45,13 @@
     <string name="chat_connected">Connected</string>
     <string name="chat_connecting">Connecting…</string>
     <string name="chat_offline">Offline</string>
+    <string name="chat_community">AniScroll community</string>
     <string name="chat_empty">No messages yet. Say hello!</string>
+    <string name="chat_empty_title">No messages yet</string>
+    <string name="chat_empty_hint">Be the first to start the conversation.</string>
+    <string name="chat_today">Today</string>
+    <string name="chat_yesterday">Yesterday</string>
+    <string name="chat_message_options">Message options</string>
     <string name="chat_message_hint">Message</string>
     <string name="chat_send">Send</string>
     <string name="chat_delete">Delete message</string>
