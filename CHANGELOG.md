@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.2.0] - 2026-12-05
+
+### Added
+
+- Chat message reporting from any message, with a reason picker, optional details, confirmation, duplicate-report protection, and a success notice.
+- A first-time chat welcome and rules screen with a Continue button. The acknowledgement is remembered on the device.
+
+### Changed
+
+- Redesigned the chat screen with a cleaner top bar, room description, connection and AniScroll ID pills, custom room switcher, avatars, grouped message bubbles, date dividers, compact message actions, an improved empty state, and a rounded composer.
+
+### Fixed
+
+- Report submission now uses the correct RPC parameters and supports reporting messages, users, or rooms.
+- Consecutive messages and date dividers now group consistently in the chat timeline.
+
 ## [1.1.12] - 2026-12-04
 
 ### Added
