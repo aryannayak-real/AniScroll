@@ -11,6 +11,7 @@ sealed interface StatsData {
         val libraryMangaCount: Int,
         val completedMangaCount: Int,
         val totalReadDuration: Long,
+        val totalTimeSpent: Long,
         val readingStreak: Int,
         val historyPoints: List<HistoryPoint>,
         val avgDurationPerDay: Long?,

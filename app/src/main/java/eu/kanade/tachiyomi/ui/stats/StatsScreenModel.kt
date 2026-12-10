@@ -307,6 +307,16 @@ class StatsScreenModel(
                 StatsType.Novels -> novelTimeMs
             }
 
+            // All-time totals are intentionally independent of the selected date
+            // scale, so the "Total time spent" card stays cumulative.
+            val allTimeMangaMs = libraryFilteredMangaStats.sumOf { it.readingTime }
+            val allTimeNovelMs = (allNovelStatsList.sumOf { it.readingTime } * 1000).toLong()
+            val totalTimeSpent = when (currentStatsType) {
+                StatsType.All -> allTimeMangaMs + allTimeNovelMs
+                StatsType.Manga -> allTimeMangaMs
+                StatsType.Novels -> allTimeNovelMs
+            }
+
             val charactersPerHour = if (totalTimeMs > 0) {
                 (totalChars.toDouble() / (totalTimeMs / 3600000.0)).toInt()
             } else {
@@ -354,6 +364,7 @@ class StatsScreenModel(
                 },
                 completedMangaCount = calculateCompletedCount(filteredLibraryManga, profileFilteredNovels, currentStatsType),
                 totalReadDuration = totalReadDuration,
+                totalTimeSpent = totalTimeSpent,
                 readingStreak = streak,
                 historyPoints = historyPoints,
                 avgDurationPerDay = avgDurationPerDay,

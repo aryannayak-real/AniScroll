@@ -530,6 +530,15 @@ private fun StatsGrid(
                     MetricCard(MetricData(state.overview.charactersPerHour?.toCountString() ?: "0", "Avg speed", "ch/h", Icons.Outlined.Speed, iconColor))
                 }
             }
+
+            MetricCard(
+                MetricData(
+                    value = formatTotalTime(state.overview.totalTimeSpent),
+                    label = "Total time spent",
+                    icon = Icons.Outlined.Schedule,
+                    accentColor = iconColor,
+                ),
+            )
         }
 
         // Library Section
@@ -689,3 +698,22 @@ private fun MetricCard(data: MetricData, onClick: (() -> Unit)? = null) {
         }
     }
 }
+
+private fun formatTotalTime(totalMs: Long): String {
+    val totalMinutes = (totalMs.coerceAtLeast(0L)) / 60_000
+    if (totalMinutes < 60) {
+        return "$totalMinutes ${pluralize(totalMinutes, "minute")}"
+    }
+
+    val totalHours = totalMinutes / 60
+    val days = totalHours / 24
+    val hours = totalHours % 24
+
+    return when {
+        days > 0 && hours > 0 -> "$days ${pluralize(days, "day")} $hours ${pluralize(hours, "hour")}"
+        days > 0 -> "$days ${pluralize(days, "day")}"
+        else -> "$totalHours ${pluralize(totalHours, "hour")}"
+    }
+}
+
+private fun pluralize(value: Long, unit: String): String = if (value == 1L) unit else "${unit}s"
