@@ -6,6 +6,10 @@
 
 - Statistics: added a "Total time spent" card that shows the cumulative all-time reading time, independent of the selected day, week, month, or year. Long durations are shown in days and hours, so 28 hours appears as "1 day 4 hours" instead of "28 hours".
 
+### Fixed
+
+- The app logo on the More and About screens is now clipped to a circle, so its square black background no longer appears in light mode.
+
 ## [1.2.0] - 2026-12-05
 
 ### Added

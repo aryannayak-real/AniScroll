@@ -67,8 +67,10 @@ fun MoreHeader(
             Image(
                 painter = painterResource(R.drawable.aniscroll_logo),
                 contentDescription = null,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(96.dp),
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(96.dp)
+                    .clip(CircleShape),
             )
         }
 
