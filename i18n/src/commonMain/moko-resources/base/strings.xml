@@ -29,6 +29,8 @@
     <!-- Screen titles -->
     <string name="label_more">More</string>
     <string name="aniscroll_player">AniScroll Player</string>
+    <string name="aniscroll_my_profile">My Profile</string>
+    <string name="aniscroll_my_profile_summary">View and manage your profile.</string>
     <string name="aniscroll_user_id_label">AniScroll ID</string>
     <string name="aniscroll_user_id_local_note">Your local identity · stored on this device</string>
     <string name="aniscroll_user_id_loading">Preparing your ID…</string>

@@ -73,6 +73,7 @@ fun MoreScreen(
     screenLookupActive: Boolean,
     onScreenLookupChange: (Boolean) -> Unit,
     visibleUserId: VisibleUserIdState,
+    onClickProfile: () -> Unit,
     // SY -->
     moreTabKeys: List<String>,
     // SY <--
@@ -102,8 +103,9 @@ fun MoreScreen(
             contentPadding = contentPadding,
         ) {
             item {
-                MoreHeader(
+                ProfileEntry(
                     visibleUserId = visibleUserId,
+                    onClick = onClickProfile,
                 )
             }
             item {

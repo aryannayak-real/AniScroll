@@ -4,6 +4,7 @@
 
 ### Added
 
+- Profile: added a compact "My Profile" entry to the More screen and a separate profile page showing the existing AniScroll ID, with copy support and a local-identity note.
 - Statistics: added a "Total time spent" card that shows the cumulative all-time reading time, independent of the selected day, week, month, or year. Long durations are shown in days and hours, so 28 hours appears as "1 day 4 hours" instead of "28 hours".
 
 ### Fixed
