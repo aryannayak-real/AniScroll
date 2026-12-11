@@ -29,6 +29,10 @@ app/standard/preview/*
 # Chimahon additions
 *.md
 !/README.md
+!/CONTRIBUTING.md
+!/CODE_OF_CONDUCT.md
+!/SECURITY.md
+!/.github/PULL_REQUEST_TEMPLATE.md
 /ref
 /reference/
 /external_ocr_refs

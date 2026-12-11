@@ -1,5 +1,5 @@
 name: 🐞 Issue report
-description: Report an issue in Komikku
+description: Report an issue in AniScroll
 labels: [bug]
 body:
   - type: textarea
@@ -47,12 +47,12 @@ body:
         You can upload the crash log file as an attachment, or paste the crash logs in plain text if needed.
 
   - type: input
-    id: komikku-version
+    id: aniscroll-version
     attributes:
-      label: Komikku version
-      description: You can find your Komikku version in **More → About**.
+      label: AniScroll version
+      description: You can find your AniScroll version in **More → About**.
       placeholder: |
-        Example: "1.3.1"
+        Example: "1.2.0"
     validations:
       required: true
 
@@ -60,7 +60,7 @@ body:
     id: android-version
     attributes:
       label: Android version
-      description: You can find this somewhere in your Android settings.
+      description: You can find this in your Android settings.
       placeholder: |
         Example: "Android 11"
     validations:
@@ -87,32 +87,32 @@ body:
     id: acknowledgements
     attributes:
       label: Acknowledgements
-      description: Read this carefully, we will close and ignore your issue if you skimmed through this.
+      description: Read this carefully, we will close and ignore your issue if you skimmed through it.
       options:
         - label: I have searched the existing issues and this is a new ticket, **NOT** a duplicate or related to another open or closed issue.
           required: true
         - label: I have written a short but informative title.
           required: true
-        - label: I have gone through the [FAQ](https://komikku-app.github.io/docs/faq/general) and [troubleshooting guide](https://komikku-app.github.io/docs/guides/troubleshooting/).
+        - label: I have checked the [AniScroll website](https://aryannayak-real.github.io/aniscroll-website/) and the [FAQ](https://aryannayak-real.github.io/aniscroll-website/).
           required: true
-        - label: I have updated the app to version **[latest](https://github.com/komikku-app/komikku/releases/latest)**.
+        - label: I have updated the app to version **[latest](https://github.com/aryannayak-real/AniScroll/releases/latest)**.
           required: true
         - label: I have filled out all of the requested information in this form, including specific version numbers.
           required: true
-        - label: I understand that **Komikku does not have or fix any extensions**, and I **will not receive help** for any issues related to sources or extensions.
+        - label: I understand that **AniScroll does not have or fix any extensions**, and I **will not receive help** for any issues related to sources or extensions.
           required: true
 
-  - type: "textarea"
-    id: "prioritisation"
+  - type: textarea
+    id: prioritisation
     attributes:
-      label: "Is this issue important to you?"
+      label: Is this issue important to you?
       description: |
         **Please do not modify this text area!**
 
-        This template let users to vote with a :+1: reaction if they find it important.
-        This is not a guarantee that highly-requested issues will be fixed first, but it helps us to figure out what's important to users. Please react on other users' issues if you find them important.
+        This template lets users vote with a :+1: reaction if they find it important.
+        This is not a guarantee that highly-requested issues will be fixed first, but it helps us understand what is important to users. Please react on other users' issues if you find them important.
       value: |
         Add a :+1: [reaction] to [issues you find important].
 
         [reaction]: https://github.blog/2016-03-10-add-reactions-to-pull-requests-issues-and-comments/
-        [issues you find important]: https://github.com/komikku-app/komikku/issues?q=is%3Aissue+is%3Aopen+sort%3Areactions-%2B1-desc
+        [issues you find important]: https://github.com/aryannayak-real/AniScroll/issues?q=is%3Aissue+is%3Aopen+sort%3Areactions-%2B1-desc

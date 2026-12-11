@@ -1,8 +1,11 @@
 blank_issues_enabled: false
 contact_links:
-  - name: ❌ Help with Extensions
-    url: https://komikku-app.github.io/docs/faq/browse/extensions
-    about: For extension-related questions/issues
-  - name: 🖥️ Komikku website
-    url: https://komikku-app.github.io/
-    about: Guides, troubleshooting, and answers to common questions
+  - name: 🌐 AniScroll website
+    url: https://aryannayak-real.github.io/aniscroll-website/
+    about: Download links, feature notes, privacy details, and the FAQ
+  - name: 💬 Community support
+    url: https://discord.gg/qRVrH2BW3V
+    about: Ask questions and get help from the community
+  - name: ❌ Help with extensions
+    url: https://mihon.app/docs/faq/browse/extensions
+    about: Extension issues are handled by the extension developers

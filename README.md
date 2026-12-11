@@ -9,11 +9,12 @@
 [![GitHub downloads](https://img.shields.io/github/downloads/aryannayak-real/AniScroll/latest/total?label=Latest%20Downloads&labelColor=27303D&color=0D1111&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/aryannayak-real/AniScroll/releases/latest)
 [![GitHub downloads](https://img.shields.io/github/downloads/aryannayak-real/AniScroll/total?label=Total%20Downloads&labelColor=27303D&color=0D1111&logo=github&logoColor=FFFFFF&style=flat)](https://github.com/aryannayak-real/AniScroll/releases)
 [![GitHub stars](https://img.shields.io/github/stars/aryannayak-real/AniScroll?style=flat&logo=github)](https://github.com/aryannayak-real/AniScroll/stargazers)
+[![Contributors](https://img.shields.io/github/contributors/aryannayak-real/AniScroll?style=flat&logo=github)](https://github.com/aryannayak-real/AniScroll/graphs/contributors)
 [![Website](https://img.shields.io/badge/Website-aniscroll--website-FF4B4B?style=flat)](https://aryannayak-real.github.io/aniscroll-website/)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?style=flat&logo=discord&logoColor=FFFFFF)](https://discord.gg/qRVrH2BW3V)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue?style=flat)](./LICENSE)
 
-[Website](https://aryannayak-real.github.io/aniscroll-website/) · [Download](https://github.com/aryannayak-real/AniScroll/releases/latest) · [Releases](https://github.com/aryannayak-real/AniScroll/releases) · [Issues](https://github.com/aryannayak-real/AniScroll/issues) · [Discord](https://discord.gg/qRVrH2BW3V) · [Changelog](./CHANGELOG.md)
+[Website](https://aryannayak-real.github.io/aniscroll-website/) · [Download](https://github.com/aryannayak-real/AniScroll/releases/latest) · [Releases](https://github.com/aryannayak-real/AniScroll/releases) · [Issues](https://github.com/aryannayak-real/AniScroll/issues) · [Contributing](./CONTRIBUTING.md) · [Discord](https://discord.gg/qRVrH2BW3V) · [Changelog](./CHANGELOG.md)
 
 </div>
 
@@ -333,10 +334,13 @@ No. AniScroll is built for Android.
 
 ## 🤝 Contributing & Support
 
-- **Bugs & Feature Requests**: Report problems or suggest improvements through [GitHub Issues](https://github.com/aryannayak-real/AniScroll/issues).
-- **Pull Requests**: Contributions are welcome. For large changes, open an issue first so the approach can be discussed.
+- **Contributor guide**: Read [CONTRIBUTING.md](./CONTRIBUTING.md) for development setup, testing, and pull request expectations.
+- **Bugs & feature requests**: Report problems or suggest improvements through [GitHub Issues](https://github.com/aryannayak-real/AniScroll/issues).
+- **Pull requests**: Contributions are welcome. For large changes, open an issue first so the approach can be discussed.
 - **Testing**: Run `./gradlew testDebugUnitTest` before submitting code changes.
-- **Keep Changes Focused**: Avoid unrelated refactors in the same pull request.
+- **Keep changes focused**: Avoid unrelated refactors in the same pull request.
+- **Code of Conduct**: Participation is covered by [CODE_OF_CONDUCT.md](./CODE_OF_CONDUCT.md).
+- **Security**: Report vulnerabilities privately using [SECURITY.md](./SECURITY.md), not in a public issue.
 - **Community**: Join the [Discord](https://discord.gg/qRVrH2BW3V) for discussion and support.
 
 Please do not include copyrighted media, private credentials, or personal data in issues and pull requests.
@@ -365,6 +369,10 @@ AniScroll does not host, bundle, or distribute manga, anime, novels, or other me
 AniScroll is an independent project and is not affiliated with the upstream projects it builds upon.
 
 ---
+
+## 👥 Contributors
+
+AniScroll is shaped by the people who report issues, test builds, improve documentation, translate strings, and contribute code. Everyone with a merged contribution is recognised automatically on the [GitHub contributors graph](https://github.com/aryannayak-real/AniScroll/graphs/contributors) and in the image below.
 
 <div align="center">
 
