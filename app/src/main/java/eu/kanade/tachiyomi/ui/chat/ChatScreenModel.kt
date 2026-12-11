@@ -37,6 +37,8 @@ data class ChatUiState(
     val roomId: String? = null,
     val messages: List<ChatMessage> = emptyList(),
     val connection: ChatConnectionState = ChatConnectionState.Connecting,
+    /** Composer text. Owned here so a failed send never discards what the user typed. */
+    val draft: String = "",
 ) {
     val currentRoom: ChatRoom?
         get() = rooms.firstOrNull { it.id == roomId }
@@ -202,6 +204,9 @@ class ChatScreenModel(
                 _state.update { state ->
                     state.copy(
                         sending = false,
+                        // Only clear the composer if it still holds the text that was sent,
+                        // so anything typed while the request was in flight is kept.
+                        draft = if (state.draft.trim() == body) "" else state.draft,
                         messages = if (state.messages.any { it.id == message.id }) {
                             state.messages
                         } else {
@@ -212,6 +217,8 @@ class ChatScreenModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Throwable) {
+                // The draft is intentionally left untouched: the send failed, so the
+                // user's text must stay in the composer for them to retry.
                 _state.update {
                     it.copy(
                         sending = false,
@@ -220,6 +227,10 @@ class ChatScreenModel(
                 }
             }
         }
+    }
+
+    fun updateDraft(text: String) {
+        _state.update { it.copy(draft = text) }
     }
 
     fun delete(messageId: String) {
@@ -276,10 +287,12 @@ class ChatScreenModel(
 
     fun retry() {
         eventJob?.cancel()
-        _state.update {
+        _state.update { state ->
             ChatUiState(
                 configured = repository.isConfigured,
                 showWelcome = !preferences.getBoolean(WELCOME_SEEN_KEY, false),
+                // Reconnecting must not throw away an unsent message.
+                draft = state.draft,
             )
         }
         screenModelScope.launch { bootstrap() }
