@@ -57,7 +57,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -101,6 +100,7 @@ class ChatScreen : Screen() {
             onContinue = screenModel::continueToChat,
             onSelectRoom = screenModel::selectRoom,
             onSend = screenModel::send,
+            onDraftChange = screenModel::updateDraft,
             onDelete = screenModel::delete,
             onReport = screenModel::report,
             onRetry = screenModel::retry,
@@ -117,6 +117,7 @@ private fun ChatScreenContent(
     onContinue: () -> Unit,
     onSelectRoom: (String) -> Unit,
     onSend: (String) -> Unit,
+    onDraftChange: (String) -> Unit,
     onDelete: (String) -> Unit,
     onReport: (String, String, String?) -> Unit,
     onRetry: () -> Unit,
@@ -153,6 +154,7 @@ private fun ChatScreenContent(
                     state = state,
                     onSelectRoom = onSelectRoom,
                     onSend = onSend,
+                    onDraftChange = onDraftChange,
                     onDelete = onDelete,
                     onReport = onReport,
                     onRetry = onRetry,
@@ -274,6 +276,7 @@ private fun ChatBody(
     state: ChatUiState,
     onSelectRoom: (String) -> Unit,
     onSend: (String) -> Unit,
+    onDraftChange: (String) -> Unit,
     onDelete: (String) -> Unit,
     onReport: (String, String, String?) -> Unit,
     onRetry: () -> Unit,
@@ -351,8 +354,10 @@ private fun ChatBody(
         }
 
         ChatComposer(
+            draft = state.draft,
             sending = state.sending,
             enabled = !state.loadingMessages,
+            onDraftChange = onDraftChange,
             onSend = onSend,
         )
     }
@@ -795,17 +800,18 @@ private fun bubbleShape(own: Boolean, grouped: Boolean): RoundedCornerShape {
 
 @Composable
 private fun ChatComposer(
+    draft: String,
     sending: Boolean,
     enabled: Boolean,
+    onDraftChange: (String) -> Unit,
     onSend: (String) -> Unit,
 ) {
-    var text by rememberSaveable { mutableStateOf("") }
-
     fun submit() {
-        val message = text.trim()
+        val message = draft.trim()
         if (message.isEmpty() || sending || !enabled) return
+        // The draft is cleared only once the message is actually stored, so a failed
+        // send leaves the text in the composer instead of discarding it.
         onSend(message)
-        text = ""
     }
 
     Column(
@@ -821,10 +827,10 @@ private fun ChatComposer(
             verticalAlignment = Alignment.Bottom,
         ) {
             OutlinedTextField(
-                value = text,
+                value = draft,
                 onValueChange = {
                     if (it.length <= ChatRepository.MAX_MESSAGE_LENGTH) {
-                        text = it
+                        onDraftChange(it)
                     }
                 },
                 modifier = Modifier.weight(1f),
@@ -838,7 +844,7 @@ private fun ChatComposer(
             Spacer(Modifier.width(8.dp))
             FilledIconButton(
                 onClick = { submit() },
-                enabled = enabled && !sending && text.isNotBlank(),
+                enabled = enabled && !sending && draft.isNotBlank(),
                 modifier = Modifier.size(48.dp),
                 shape = RoundedCornerShape(16.dp),
             ) {
