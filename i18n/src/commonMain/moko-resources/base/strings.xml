@@ -33,6 +33,8 @@
     <string name="aniscroll_my_profile_summary">View and manage your profile.</string>
     <string name="aniscroll_user_id_label">AniScroll ID</string>
     <string name="aniscroll_user_id_local_note">Your local identity · stored on this device</string>
+    <string name="aniscroll_user_id_not_persisted">Your ID could not be saved on this device and may change after restarting AniScroll.</string>
+    <string name="aniscroll_user_id_not_persisted_short">ID not saved on this device</string>
     <string name="aniscroll_user_id_loading">Preparing your ID…</string>
     <string name="aniscroll_user_id_unavailable">Your ID is unavailable</string>
     <string name="aniscroll_user_id_unavailable_summary">The saved ID could not be read. Nothing was changed.</string>

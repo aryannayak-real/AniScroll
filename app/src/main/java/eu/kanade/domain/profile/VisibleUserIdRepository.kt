@@ -1,6 +1,9 @@
 package eu.kanade.domain.profile
 
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import logcat.LogPriority
@@ -38,12 +41,15 @@ class VisibleUserIdRepository(
     private var cachedId: String? = null
     private var persisted = false
 
+    private val _state = MutableStateFlow<VisibleUserIdState>(VisibleUserIdState.Loading)
+    val state: StateFlow<VisibleUserIdState> = _state.asStateFlow()
+
     suspend fun getOrCreate(): VisibleUserIdState = mutex.withLock {
         cachedId?.let { id ->
             if (!persisted) {
                 persisted = persist(id)
             }
-            return@withLock VisibleUserIdState.Available(id, isPersisted = persisted)
+            return@withLock publish(VisibleUserIdState.Available(id, isPersisted = persisted))
         }
 
         val storedValue = try {
@@ -52,19 +58,24 @@ class VisibleUserIdRepository(
             throw e
         } catch (e: Throwable) {
             logcat(LogPriority.ERROR, e) { "Unable to read the AniScroll user ID" }
-            return@withLock VisibleUserIdState.Unavailable
+            return@withLock publish(VisibleUserIdState.Unavailable)
         }
 
         if (!storedValue.isNullOrBlank()) {
             cachedId = storedValue
             persisted = true
-            return@withLock VisibleUserIdState.Available(storedValue)
+            return@withLock publish(VisibleUserIdState.Available(storedValue))
         }
 
         val generatedId = generateId()
         cachedId = generatedId
         persisted = persist(generatedId)
-        VisibleUserIdState.Available(generatedId, isPersisted = persisted)
+        publish(VisibleUserIdState.Available(generatedId, isPersisted = persisted))
+    }
+
+    private fun publish(state: VisibleUserIdState): VisibleUserIdState {
+        _state.value = state
+        return state
     }
 
     private fun readStoredValue(): String? {

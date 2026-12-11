@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -51,6 +52,7 @@ fun ProfileScreenContent(
 ) {
     val colors = MaterialTheme.colorScheme
     val cardShape = RoundedCornerShape(24.dp)
+    val persistenceWarning = visibleUserId is VisibleUserIdState.Available && !visibleUserId.isPersisted
 
     Scaffold(
         topBar = { scrollBehavior ->
@@ -64,8 +66,9 @@ fun ProfileScreenContent(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(contentPadding)
                 .verticalScroll(rememberScrollState())
+                .padding(contentPadding)
+                .consumeWindowInsets(contentPadding)
                 .padding(horizontal = 16.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -166,17 +169,23 @@ fun ProfileScreenContent(
                                     )
                                 }
                             }
+
+                            Spacer(Modifier.height(8.dp))
+
+                            Text(
+                                text = stringResource(
+                                    if (persistenceWarning) {
+                                        MR.strings.aniscroll_user_id_not_persisted
+                                    } else {
+                                        MR.strings.aniscroll_user_id_local_note
+                                    },
+                                ),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (persistenceWarning) colors.error else colors.onSurfaceVariant,
+                                fontWeight = FontWeight.SemiBold,
+                            )
                         }
                     }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    Text(
-                        text = stringResource(MR.strings.aniscroll_user_id_local_note),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = colors.onSurfaceVariant,
-                        fontWeight = FontWeight.SemiBold,
-                    )
                 }
             }
 

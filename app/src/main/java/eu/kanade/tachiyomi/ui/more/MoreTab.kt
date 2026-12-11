@@ -154,15 +154,14 @@ private class MoreScreenModel(
     val moreTabKeys = uiPreferences.navTabLayout().asState(screenModelScope)
     // SY <--
 
-    private val _visibleUserId = MutableStateFlow<VisibleUserIdState>(VisibleUserIdState.Loading)
-    val visibleUserId: StateFlow<VisibleUserIdState> = _visibleUserId.asStateFlow()
+    val visibleUserId: StateFlow<VisibleUserIdState> = visibleUserIdRepository.state
 
     private var _downloadQueueState: MutableStateFlow<DownloadQueueState> = MutableStateFlow(DownloadQueueState.Stopped)
     val downloadQueueState: StateFlow<DownloadQueueState> = _downloadQueueState.asStateFlow()
 
     init {
         screenModelScope.launchIO {
-            _visibleUserId.value = visibleUserIdRepository.getOrCreate()
+            visibleUserIdRepository.getOrCreate()
         }
 
         screenModelScope.launchIO {

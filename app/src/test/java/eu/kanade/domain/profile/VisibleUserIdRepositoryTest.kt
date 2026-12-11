@@ -25,7 +25,11 @@ class VisibleUserIdRepositoryTest {
             "AS-0000-0000-0000-0001"
         }
 
+        repository.state.value shouldBe VisibleUserIdState.Loading
+
         repository.getOrCreate() shouldBe VisibleUserIdState.Available("AS-0000-0000-0000-0001")
+        repository.state.value shouldBe VisibleUserIdState.Available("AS-0000-0000-0000-0001")
+
         repository.getOrCreate() shouldBe VisibleUserIdState.Available("AS-0000-0000-0000-0001")
 
         generationCount shouldBe 1
@@ -82,6 +86,7 @@ class VisibleUserIdRepositoryTest {
         }
 
         repository.getOrCreate() shouldBe VisibleUserIdState.Unavailable
+        repository.state.value shouldBe VisibleUserIdState.Unavailable
 
         generationCount shouldBe 0
         store.writeCount shouldBe 0

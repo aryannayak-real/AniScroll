@@ -48,6 +48,7 @@ fun ProfileEntry(
 ) {
     val colors = MaterialTheme.colorScheme
     val shape = RoundedCornerShape(24.dp)
+    val persistenceWarning = visibleUserId is VisibleUserIdState.Available && !visibleUserId.isPersisted
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -150,9 +151,17 @@ fun ProfileEntry(
                     Spacer(Modifier.height(4.dp))
 
                     Text(
-                        text = stringResource(MR.strings.aniscroll_my_profile_summary),
+                        text = stringResource(
+                            if (persistenceWarning) {
+                                MR.strings.aniscroll_user_id_not_persisted_short
+                            } else {
+                                MR.strings.aniscroll_my_profile_summary
+                            },
+                        ),
                         style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
+                        color = if (persistenceWarning) colors.error else colors.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
 
