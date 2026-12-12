@@ -16,13 +16,25 @@ import eu.kanade.tachiyomi.util.lang.use
 import eu.kanade.tachiyomi.util.system.getParcelableExtraCompat
 import eu.kanade.tachiyomi.util.system.getUriSize
 import exh.log.xLogE
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 
 class PackageInstallerInstaller(private val service: Service) : Installer(service) {
 
     private val packageInstaller = service.packageManager.packageInstaller
 
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     private val packageActionReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context, intent: Intent) {
+            // Ignore results for a session that is no longer the active one: a late or
+            // duplicate broadcast from a finished install must not advance the entry
+            // that is currently being processed.
+            val reportedSessionId = intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1)
+            if (reportedSessionId != -1 && reportedSessionId != activeSession?.second) return
             when (intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
                 PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                     val userAction = intent.getParcelableExtraCompat<Intent>(Intent.EXTRA_INTENT)
@@ -57,6 +69,7 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
         }
     }
 
+    @Volatile
     private var activeSession: Pair<Entry, Int>? = null
 
     // Always ready
@@ -65,40 +78,55 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
     override fun processEntry(entry: Entry) {
         super.processEntry(entry)
         activeSession = null
-        try {
-            val installParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
-            }
-            activeSession = entry to packageInstaller.createSession(installParams)
-            val fileSize = service.getUriSize(entry.uri) ?: throw IllegalStateException()
-            installParams.setSize(fileSize)
-
-            val inputStream = service.contentResolver.openInputStream(entry.uri) ?: throw IllegalStateException()
-            val session = packageInstaller.openSession(activeSession!!.second)
-            val outputStream = session.openWrite(entry.downloadId.toString(), 0, fileSize)
-            session.use {
-                arrayOf(inputStream, outputStream).use {
-                    inputStream.copyTo(outputStream)
-                    session.fsync(outputStream)
+        // Copying the APK into the session and fsyncing it is blocking I/O of several
+        // megabytes. processEntry() runs on the main thread (Service.onStartCommand), so
+        // doing the copy here can ANR the app on slower storage.
+        scope.launch {
+            try {
+                val installParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
-                service.contentResolver.delete(entry.uri, null, null)
+                activeSession = entry to packageInstaller.createSession(installParams)
+                // The entry can be cancelled between processEntry() and here, because the
+                // copy now runs off the main thread.
+                if (getActiveEntry() != entry) {
+                    runCatching { packageInstaller.abandonSession(activeSession!!.second) }
+                    activeSession = null
+                    return@launch
+                }
+                val fileSize = service.getUriSize(entry.uri) ?: throw IllegalStateException()
+                installParams.setSize(fileSize)
 
-                val intentSender = PendingIntent.getBroadcast(
-                    service,
-                    activeSession!!.second,
-                    Intent(INSTALL_ACTION).setPackage(service.packageName),
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0,
-                ).intentSender
-                @SuppressLint("RequestInstallPackagesPolicy")
-                session.commit(intentSender)
+                val inputStream = service.contentResolver.openInputStream(entry.uri) ?: throw IllegalStateException()
+                val session = packageInstaller.openSession(activeSession!!.second)
+                val outputStream = session.openWrite(entry.downloadId.toString(), 0, fileSize)
+                session.use {
+                    arrayOf(inputStream, outputStream).use {
+                        inputStream.copyTo(outputStream)
+                        session.fsync(outputStream)
+                    }
+                    service.contentResolver.delete(entry.uri, null, null)
+
+                    val intentSender = PendingIntent.getBroadcast(
+                        service,
+                        activeSession!!.second,
+                        Intent(INSTALL_ACTION).setPackage(service.packageName),
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0,
+                    ).intentSender
+                    @SuppressLint("RequestInstallPackagesPolicy")
+                    session.commit(intentSender)
+                }
+            } catch (e: Exception) {
+                xLogE("Failed to install extension ${entry.downloadId} ${entry.uri}", e)
+                activeSession?.let { (_, sessionId) ->
+                    packageInstaller.abandonSession(sessionId)
+                }
+                // The entry may have been cancelled while the copy was running.
+                if (getActiveEntry() == entry) {
+                    continueQueue(InstallStep.Error)
+                }
             }
-        } catch (e: Exception) {
-            xLogE("Failed to install extension ${entry.downloadId} ${entry.uri}", e)
-            activeSession?.let { (_, sessionId) ->
-                packageInstaller.abandonSession(sessionId)
-            }
-            continueQueue(InstallStep.Error)
         }
     }
 
@@ -119,6 +147,7 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
 
     override fun onDestroy() {
         service.unregisterReceiver(packageActionReceiver)
+        scope.cancel()
         super.onDestroy()
     }
 
