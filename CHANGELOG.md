@@ -15,6 +15,7 @@
 - Anime extensions: incognito mode now applies to playback, history, progress, sync, and Discord RPC for the selected extension.
 - Online novel extensions: chapter images with relative, protocol-relative, or lazy-loaded URLs now resolve correctly, using the extension's referer and user agent when available.
 - Background services: downloads, OCR, extension installation, and Discord RPC now handle Android's `dataSync` foreground-service timeout and start failures without crashing.
+- Extension installation: an install that cannot open the system confirmation screen now fails cleanly instead of crashing the app, its pending installer session is released, and a cancelled install can no longer disturb the next extension in the queue.
 
 ## [1.2.0] - 2026-12-05
 

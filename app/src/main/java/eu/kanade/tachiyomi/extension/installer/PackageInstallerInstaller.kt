@@ -3,6 +3,7 @@ package eu.kanade.tachiyomi.extension.installer
 import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ActivityNotFoundException
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -53,12 +54,22 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
                                 .sanitizeByFiltering(this)
                         }
                     if (userAction == null) {
-                        xLogE("Fatal error for $intent")
+                        xLogE("The system installer returned no confirmation activity for $intent")
+                        abandonActiveSession()
                         continueQueue(InstallStep.Error)
                         return
                     }
                     userAction.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    service.startActivity(userAction)
+                    try {
+                        service.startActivity(userAction)
+                    } catch (e: ActivityNotFoundException) {
+                        // Some devices ship without the system installer's confirmation
+                        // activity (or with it disabled). Fail the entry instead of
+                        // crashing the app from this receiver, and keep the queue moving.
+                        xLogE("Nothing can confirm the extension install: ${e.message}")
+                        abandonActiveSession()
+                        continueQueue(InstallStep.Error)
+                    }
                 }
                 PackageInstaller.STATUS_FAILURE_ABORTED -> {
                     continueQueue(InstallStep.Idle)
@@ -82,24 +93,28 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
         // megabytes. processEntry() runs on the main thread (Service.onStartCommand), so
         // doing the copy here can ANR the app on slower storage.
         scope.launch {
+            var sessionId: Int? = null
             try {
                 val installParams = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     installParams.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
                 }
-                activeSession = entry to packageInstaller.createSession(installParams)
+                val createdSessionId = packageInstaller.createSession(installParams)
+                sessionId = createdSessionId
                 // The entry can be cancelled between processEntry() and here, because the
-                // copy now runs off the main thread.
+                // copy now runs off the main thread. Don't publish a session for a cancelled
+                // entry: it could replace, and then clear, the active session of the entry
+                // that replaced it in the queue.
                 if (getActiveEntry() != entry) {
-                    runCatching { packageInstaller.abandonSession(activeSession!!.second) }
-                    activeSession = null
+                    runCatching { packageInstaller.abandonSession(createdSessionId) }
                     return@launch
                 }
+                activeSession = entry to createdSessionId
                 val fileSize = service.getUriSize(entry.uri) ?: throw IllegalStateException()
                 installParams.setSize(fileSize)
 
                 val inputStream = service.contentResolver.openInputStream(entry.uri) ?: throw IllegalStateException()
-                val session = packageInstaller.openSession(activeSession!!.second)
+                val session = packageInstaller.openSession(createdSessionId)
                 val outputStream = session.openWrite(entry.downloadId.toString(), 0, fileSize)
                 session.use {
                     arrayOf(inputStream, outputStream).use {
@@ -110,7 +125,7 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
 
                     val intentSender = PendingIntent.getBroadcast(
                         service,
-                        activeSession!!.second,
+                        createdSessionId,
                         Intent(INSTALL_ACTION).setPackage(service.packageName),
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0,
                     ).intentSender
@@ -119,14 +134,20 @@ class PackageInstallerInstaller(private val service: Service) : Installer(servic
                 }
             } catch (e: Exception) {
                 xLogE("Failed to install extension ${entry.downloadId} ${entry.uri}", e)
-                activeSession?.let { (_, sessionId) ->
-                    packageInstaller.abandonSession(sessionId)
-                }
+                // Abandon only the session this coroutine created: activeSession may already
+                // belong to the next queue entry.
+                sessionId?.let { id -> runCatching { packageInstaller.abandonSession(id) } }
                 // The entry may have been cancelled while the copy was running.
                 if (getActiveEntry() == entry) {
                     continueQueue(InstallStep.Error)
                 }
             }
+        }
+    }
+
+    private fun abandonActiveSession() {
+        activeSession?.let { (_, sessionId) ->
+            runCatching { packageInstaller.abandonSession(sessionId) }
         }
     }
 
