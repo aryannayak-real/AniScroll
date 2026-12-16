@@ -114,7 +114,7 @@ private fun StatsTitleListItem(
             } else if (item.isAnime) {
                 val anime = item.coverData as? Anime
                 if (anime != null) {
-                    AnimeCover(
+                    AnimeCover.Book(
                         modifier = Modifier.fillMaxSize(),
                         data = anime.asAnimeCover(),
                         size = AnimeCover.Size.Medium,
