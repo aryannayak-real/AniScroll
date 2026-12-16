@@ -71,3 +71,15 @@ WHERE episode_id = :episodeId;
 getWatchDuration:
 SELECT coalesce(sum(watch_duration), 0)
 FROM animehistory;
+
+getAllHistory:
+SELECT
+H._id,
+H.episode_id,
+EP.anime_id,
+H.last_seen,
+H.watch_duration
+FROM animehistory H
+JOIN episodes EP
+ON H.episode_id = EP._id
+WHERE H.last_seen > 0;

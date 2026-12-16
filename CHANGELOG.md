@@ -2,10 +2,15 @@
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-16
+
 ### Added
 
 - Profile: added a compact "My Profile" entry to the More screen and a separate profile page showing the existing AniScroll ID, with copy support and a local-identity note.
 - Statistics: added a "Total time spent" card that shows the cumulative all-time reading time, independent of the selected day, week, month, or year. Long durations are shown in days and hours, so 28 hours appears as "1 day 4 hours" instead of "28 hours".
+- Statistics: added an Anime tab with total watch time, anime and episode counts, completed anime, watch streak, a watch-time graph by day, week, month, or year, and per-anime breakdowns with cover art, last-watched dates, and watch time.
+- Statistics: the All tab now includes anime watch time, anime library and completion counts, and watched episodes alongside manga and novel activity.
+- Player: anime playback now records actual watch time, excluding pauses and long buffering gaps, so statistics stay accurate going forward.
 
 ### Fixed
 

@@ -14,6 +14,7 @@ import eu.kanade.presentation.more.stats.StatsDateScale
 import eu.kanade.presentation.more.stats.StatsScreenState
 import eu.kanade.presentation.more.stats.data.StatsData
 import eu.kanade.presentation.more.stats.data.StatsType
+import eu.kanade.tachiyomi.animesource.model.SAnime
 import eu.kanade.tachiyomi.data.download.DownloadManager
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.source.model.SManga
@@ -24,11 +25,17 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
+import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.GetSeenAnimeNotInLibraryView
+import tachiyomi.domain.history.interactor.GetAllAnimeHistory
 import tachiyomi.domain.history.interactor.GetAllHistory
 import tachiyomi.domain.history.interactor.GetTotalReadDuration
+import tachiyomi.domain.history.interactor.GetTotalWatchDuration
+import tachiyomi.domain.history.model.AnimeHistory
 import tachiyomi.domain.history.model.History
 import tachiyomi.domain.history.model.ReadingSession
 import tachiyomi.domain.history.repository.HistoryRepository
+import tachiyomi.domain.library.model.LibraryAnime
 import tachiyomi.domain.library.model.LibraryManga
 import tachiyomi.domain.library.service.LibraryPreferences
 import tachiyomi.domain.manga.interactor.GetLibraryManga
@@ -51,9 +58,14 @@ import java.util.Locale
 class StatsScreenModel(
     val titleId: String? = null,
     val isNovel: Boolean = false,
+    val isAnime: Boolean = false,
     val titleName: String? = null,
     private val downloadManager: DownloadManager = Injekt.get(),
     private val getLibraryManga: GetLibraryManga = Injekt.get(),
+    private val getLibraryAnime: GetLibraryAnime = Injekt.get(),
+    private val getSeenAnimeNotInLibraryView: GetSeenAnimeNotInLibraryView = Injekt.get(),
+    private val getAllAnimeHistory: GetAllAnimeHistory = Injekt.get(),
+    private val getTotalWatchDuration: GetTotalWatchDuration = Injekt.get(),
     private val getTotalReadDuration: GetTotalReadDuration = Injekt.get(),
     private val getAllHistory: GetAllHistory = Injekt.get(),
     private val historyRepository: HistoryRepository = Injekt.get(),
@@ -124,7 +136,7 @@ class StatsScreenModel(
             val activeProfileId = tuple.activeProfileId
 
             val libraryManga = if (titleId != null) {
-                if (!isNovel) {
+                if (!isNovel && !isAnime) {
                     val lm = getLibraryManga.await().find { it.id.toString() == titleId }
                         ?: getReadMangaNotInLibraryView.await().find { it.id.toString() == titleId }
                     if (lm != null) listOf(lm) else emptyList()
@@ -167,12 +179,12 @@ class StatsScreenModel(
             val filteredLibraryManga = when (statsType) {
                 StatsType.All -> profileFilteredLibraryManga
                 StatsType.Manga -> profileFilteredLibraryManga
-                StatsType.Novels -> emptyList()
+                StatsType.Novels, StatsType.Anime -> emptyList()
             }
 
             // Build dynamic resolver map for manga
             val allMangaStats = if (titleId != null) {
-                if (!isNovel) {
+                if (!isNovel && !isAnime) {
                     com.canopus.chimareader.data.MangaStatsStorage.loadAll(context).filter { it.mangaId.toString() == titleId }
                 } else {
                     emptyList()
@@ -205,6 +217,69 @@ class StatsScreenModel(
             val libraryMangaIds = profileFilteredLibraryManga.map { it.id }.toSet()
             val libraryFilteredMangaStats = if (allRead) profileFilteredMangaStats else profileFilteredMangaStats.filter { it.mangaId in libraryMangaIds || it.mangaId == 0L }
             val filteredMangaStats = filterMangaStatsByScale(libraryFilteredMangaStats, dateScale, dateOffset)
+
+            // Anime: the library (plus seen-but-removed entries for "all read")
+            // supplies counts, while animehistory supplies watch time.
+            val allAnime = if (titleId != null) {
+                if (isAnime) {
+                    val animeId = titleId.toLongOrNull()
+                    val fromLibrary = getLibraryAnime.await().filter { it.id == animeId }
+                    if (fromLibrary.isNotEmpty()) {
+                        fromLibrary
+                    } else {
+                        getSeenAnimeNotInLibraryView.await().filter { it.id == animeId }
+                    }
+                } else {
+                    emptyList()
+                }
+            } else if (statsType == StatsType.All || statsType == StatsType.Anime) {
+                getLibraryAnime.await() + if (allRead) {
+                    getSeenAnimeNotInLibraryView.await()
+                } else {
+                    emptyList()
+                }
+            } else {
+                emptyList()
+            }
+
+            val distinctAnime = allAnime.fastDistinctBy { it.id }
+            val animeProfileMap = distinctAnime.associate { libraryAnime ->
+                val anime = libraryAnime.anime
+                val source = sourceManager.getOrStub(anime.source)
+                libraryAnime.id to resolver.resolve(
+                    animeId = libraryAnime.id,
+                    sourceId = anime.source,
+                    sourceLang = source.lang,
+                ).id
+            }
+            val profileFilteredAnime = if (activeProfileId != null) {
+                distinctAnime.filter { animeProfileMap[it.id] == activeProfileId }
+            } else {
+                distinctAnime
+            }
+            val filteredAnime = when (statsType) {
+                StatsType.All, StatsType.Anime -> profileFilteredAnime
+                StatsType.Manga, StatsType.Novels -> emptyList()
+            }
+
+            val allAnimeHistory = when {
+                titleId != null && isAnime -> {
+                    val animeId = titleId.toLongOrNull() ?: 0L
+                    getAllAnimeHistory.await().filter { it.animeId == animeId }
+                }
+                titleId == null && (statsType == StatsType.All || statsType == StatsType.Anime) -> {
+                    val rawHistory = getAllAnimeHistory.await()
+                    if (!allRead || activeProfileId != null) {
+                        val allowedAnimeIds = profileFilteredAnime.map { it.id }.toSet()
+                        rawHistory.filter { it.animeId in allowedAnimeIds }
+                    } else {
+                        rawHistory
+                    }
+                }
+                else -> emptyList()
+            }
+            val filteredAnimeHistory = filterAnimeHistoryByScale(allAnimeHistory, dateScale, dateOffset)
+            val animeWatchDuration = filteredAnimeHistory.sumOf { it.watchDuration }
 
             // Load and filter novels: rows carry identity, reading_stats
             // carry the numbers. Profile keys stay folder-based so existing
@@ -278,15 +353,20 @@ class StatsScreenModel(
             val novelReadDurationMs = (novelReadDurationSeconds * 1000).toLong()
 
             val currentStatsType = if (titleId != null) {
-                if (isNovel) StatsType.Novels else StatsType.Manga
+                when {
+                    isNovel -> StatsType.Novels
+                    isAnime -> StatsType.Anime
+                    else -> StatsType.Manga
+                }
             } else {
                 statsType
             }
 
             val totalReadDuration = when (currentStatsType) {
-                StatsType.All -> mangaReadDuration + novelReadDurationMs
+                StatsType.All -> mangaReadDuration + novelReadDurationMs + animeWatchDuration
                 StatsType.Manga -> mangaReadDuration
                 StatsType.Novels -> novelReadDurationMs
+                StatsType.Anime -> animeWatchDuration
             }
 
             val mangaChars = filteredMangaStats.sumOf { it.charactersRead }
@@ -299,22 +379,36 @@ class StatsScreenModel(
                 StatsType.All -> mangaChars + novelChars
                 StatsType.Manga -> mangaChars
                 StatsType.Novels -> novelChars
+                StatsType.Anime -> 0
             }
 
             val totalTimeMs = when (currentStatsType) {
-                StatsType.All -> mangaTimeMs + novelTimeMs
+                StatsType.All -> mangaTimeMs + novelTimeMs + animeWatchDuration
                 StatsType.Manga -> mangaTimeMs
                 StatsType.Novels -> novelTimeMs
+                StatsType.Anime -> animeWatchDuration
             }
 
             // All-time totals are intentionally independent of the selected date
             // scale, so the "Total time spent" card stays cumulative.
             val allTimeMangaMs = libraryFilteredMangaStats.sumOf { it.readingTime }
             val allTimeNovelMs = (allNovelStatsList.sumOf { it.readingTime } * 1000).toLong()
+            val allTimeAnimeMs = when {
+                titleId != null && isAnime -> allAnimeHistory.sumOf { it.watchDuration }
+                titleId == null && (statsType == StatsType.All || statsType == StatsType.Anime) -> {
+                    if (allRead && activeProfileId == null) {
+                        getTotalWatchDuration.await()
+                    } else {
+                        allAnimeHistory.sumOf { it.watchDuration }
+                    }
+                }
+                else -> 0L
+            }
             val totalTimeSpent = when (currentStatsType) {
-                StatsType.All -> allTimeMangaMs + allTimeNovelMs
+                StatsType.All -> allTimeMangaMs + allTimeNovelMs + allTimeAnimeMs
                 StatsType.Manga -> allTimeMangaMs
                 StatsType.Novels -> allTimeNovelMs
+                StatsType.Anime -> allTimeAnimeMs
             }
 
             val charactersPerHour = if (totalTimeMs > 0) {
@@ -323,8 +417,8 @@ class StatsScreenModel(
                 null
             }
 
-            val streak = calculateStreak(libraryFilteredMangaStats, allNovelStatsList)
-            val historyPoints = calculateHistoryPoints(libraryFilteredMangaStats, allNovelStatsList, dateScale, dateOffset)
+            val streak = calculateStreak(libraryFilteredMangaStats, allNovelStatsList, allAnimeHistory)
+            val historyPoints = calculateHistoryPoints(libraryFilteredMangaStats, allNovelStatsList, allAnimeHistory, dateScale, dateOffset)
 
             // Calculate avg per day
             val avgDurationPerDay = if (dateScale != StatsDateScale.Day && dateScale != StatsDateScale.AllTime) {
@@ -354,15 +448,17 @@ class StatsScreenModel(
                 StatsType.All -> profileFilteredAnkiStats.sumOf { it.mangaCards + it.novelCards }
                 StatsType.Manga -> profileFilteredAnkiStats.sumOf { it.mangaCards }
                 StatsType.Novels -> profileFilteredAnkiStats.sumOf { it.novelCards }
+                StatsType.Anime -> 0
             }
 
             val overviewStatData = StatsData.Overview(
                 libraryMangaCount = when (currentStatsType) {
-                    StatsType.All -> filteredLibraryManga.size + profileFilteredNovels.size
+                    StatsType.All -> filteredLibraryManga.size + profileFilteredNovels.size + filteredAnime.size
                     StatsType.Manga -> filteredLibraryManga.size
                     StatsType.Novels -> profileFilteredNovels.size
+                    StatsType.Anime -> filteredAnime.size
                 },
-                completedMangaCount = calculateCompletedCount(filteredLibraryManga, profileFilteredNovels, currentStatsType),
+                completedMangaCount = calculateCompletedCount(filteredLibraryManga, profileFilteredNovels, filteredAnime, currentStatsType),
                 totalReadDuration = totalReadDuration,
                 totalTimeSpent = totalTimeSpent,
                 readingStreak = streak,
@@ -371,15 +467,19 @@ class StatsScreenModel(
                 ankiCardsAdded = totalAnkiCards,
                 charactersRead = totalChars,
                 charactersPerHour = charactersPerHour,
+                libraryAnimeCount = filteredAnime.size,
+                completedAnimeCount = calculateCompletedAnimeCount(filteredAnime),
             )
 
             val titlesStatData = StatsData.Titles(
-                startedMangaCount = calculateStartedCount(filteredLibraryManga, allNovelStatsList, currentStatsType),
+                startedMangaCount = calculateStartedCount(filteredLibraryManga, allNovelStatsList, filteredAnime, currentStatsType),
                 localMangaCount = when (currentStatsType) {
                     StatsType.All -> filteredLibraryManga.count { it.manga.isLocal() } + profileFilteredNovels.size
                     StatsType.Manga -> filteredLibraryManga.count { it.manga.isLocal() }
                     StatsType.Novels -> profileFilteredNovels.size
+                    StatsType.Anime -> 0
                 },
+                startedAnimeCount = filteredAnime.count { it.hasStarted },
             )
 
             // Chapter calculations for novels (DB rows).
@@ -395,22 +495,30 @@ class StatsScreenModel(
                 }
             }
 
+            val animeTotalEpisodes = filteredAnime.sumOf { it.totalEpisodes }.toInt()
+            val animeWatchedEpisodes = filteredAnime.sumOf { it.seenCount }.toInt()
+
             val chapterStatData = StatsData.Chapters(
                 totalChapterCount = when (currentStatsType) {
-                    StatsType.All -> filteredLibraryManga.sumOf { it.totalChapters }.toInt() + novelTotalChapters
+                    StatsType.All -> filteredLibraryManga.sumOf { it.totalChapters }.toInt() + novelTotalChapters + animeTotalEpisodes
                     StatsType.Manga -> filteredLibraryManga.sumOf { it.totalChapters }.toInt()
                     StatsType.Novels -> novelTotalChapters
+                    StatsType.Anime -> animeTotalEpisodes
                 },
                 readChapterCount = when (currentStatsType) {
-                    StatsType.All -> filteredLibraryManga.sumOf { it.readCount }.toInt() + novelReadChapters
+                    StatsType.All -> filteredLibraryManga.sumOf { it.readCount }.toInt() + novelReadChapters + animeWatchedEpisodes
                     StatsType.Manga -> filteredLibraryManga.sumOf { it.readCount }.toInt()
                     StatsType.Novels -> novelReadChapters
+                    StatsType.Anime -> animeWatchedEpisodes
                 },
                 downloadCount = when (currentStatsType) {
                     StatsType.All -> filteredLibraryManga.sumOf { downloadManager.getDownloadCount(it.manga) }
                     StatsType.Manga -> filteredLibraryManga.sumOf { downloadManager.getDownloadCount(it.manga) }
                     StatsType.Novels -> 0
+                    StatsType.Anime -> 0
                 },
+                totalEpisodeCount = animeTotalEpisodes,
+                watchedEpisodeCount = animeWatchedEpisodes,
             )
 
             val trackers = if (titleId != null) emptyMap() else getMangaTrackMap(filteredLibraryManga)
@@ -495,6 +603,18 @@ class StatsScreenModel(
         return stats.filter { it.dateKey in startStr..endStr }
     }
 
+    private fun filterAnimeHistoryByScale(history: List<AnimeHistory>, scale: StatsDateScale, offset: Int): List<AnimeHistory> {
+        if (scale == StatsDateScale.AllTime) return history
+        val (start, end) = getDateRange(scale, offset)
+        val startMillis = start.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val endMillis = end.plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+        return history.filter { entry ->
+            val watchedAt = entry.watchedAt?.time ?: return@filter false
+            watchedAt in startMillis until endMillis
+        }
+    }
+
     private fun filterMangaStatsByScale(stats: List<com.canopus.chimareader.data.MangaStats>, scale: StatsDateScale, offset: Int): List<com.canopus.chimareader.data.MangaStats> {
         if (scale == StatsDateScale.AllTime) return stats
         val (start, end) = getDateRange(scale, offset)
@@ -503,7 +623,11 @@ class StatsScreenModel(
         return stats.filter { it.dateKey in startStr..endStr }
     }
 
-    private fun calculateStreak(mangaStats: List<com.canopus.chimareader.data.MangaStats>, novelStats: List<Statistics>): Int {
+    private fun calculateStreak(
+        mangaStats: List<com.canopus.chimareader.data.MangaStats>,
+        novelStats: List<Statistics>,
+        animeHistory: List<AnimeHistory>,
+    ): Int {
         val mangaDays = mangaStats.mapNotNull {
             try {
                 LocalDate.parse(it.dateKey)
@@ -518,8 +642,11 @@ class StatsScreenModel(
                 null
             }
         }.toSet()
+        val animeDays = animeHistory.mapNotNull { entry ->
+            entry.watchedAt?.toInstant()?.atZone(ZoneId.systemDefault())?.toLocalDate()
+        }.toSet()
 
-        val allDays = (mangaDays + novelDays).sortedDescending()
+        val allDays = (mangaDays + novelDays + animeDays).sortedDescending()
         if (allDays.isEmpty()) return 0
 
         var streak = 0
@@ -540,27 +667,51 @@ class StatsScreenModel(
         return streak
     }
 
-    private fun calculateCompletedCount(libraryManga: List<LibraryManga>, novels: List<tachiyomi.domain.novel.model.Novel>, type: StatsType): Int {
+    private fun calculateCompletedCount(
+        libraryManga: List<LibraryManga>,
+        novels: List<tachiyomi.domain.novel.model.Novel>,
+        anime: List<LibraryAnime>,
+        type: StatsType,
+    ): Int {
         val mangaCompleted = libraryManga.count {
             it.manga.status.toInt() == SManga.COMPLETED && it.unreadCount == 0L
         }
         val novelCompleted = 0
+        val animeCompleted = calculateCompletedAnimeCount(anime)
 
         return when (type) {
-            StatsType.All -> mangaCompleted + novelCompleted
+            StatsType.All -> mangaCompleted + novelCompleted + animeCompleted
             StatsType.Manga -> mangaCompleted
             StatsType.Novels -> novelCompleted
+            StatsType.Anime -> animeCompleted
         }
     }
 
-    private fun calculateStartedCount(libraryManga: List<LibraryManga>, novelStats: List<Statistics>, type: StatsType): Int {
+    private fun calculateCompletedAnimeCount(anime: List<LibraryAnime>): Int {
+        return anime.count {
+            it.anime.status == SAnime.COMPLETED.toLong() && it.unseenCount == 0L
+        }
+    }
+
+    private fun calculateStartedCount(
+        libraryManga: List<LibraryManga>,
+        novelStats: List<Statistics>,
+        anime: List<LibraryAnime>,
+        type: StatsType,
+    ): Int {
         val mangaStarted = libraryManga.count { it.hasStarted }
         val novelStarted = novelStats.map { it.title }.distinct().size
+        val animeStarted = anime.count { it.hasStarted }
 
         return when (type) {
-            StatsType.All -> (libraryManga.filter { it.hasStarted }.map { it.manga.title } + novelStats.map { it.title }).distinct().size
+            StatsType.All -> (
+                libraryManga.filter { it.hasStarted }.map { it.manga.title } +
+                    novelStats.map { it.title } +
+                    anime.filter { it.hasStarted }.map { it.anime.title }
+                ).distinct().size
             StatsType.Manga -> mangaStarted
             StatsType.Novels -> novelStarted
+            StatsType.Anime -> animeStarted
         }
     }
 
@@ -618,6 +769,7 @@ class StatsScreenModel(
     private fun calculateHistoryPoints(
         mangaStats: List<com.canopus.chimareader.data.MangaStats>,
         novelStats: List<Statistics>,
+        animeHistory: List<AnimeHistory>,
         scale: StatsDateScale,
         offset: Int,
     ): List<StatsData.HistoryPoint> {
@@ -630,7 +782,7 @@ class StatsScreenModel(
                 (0..6).map { daysIntoWeek ->
                     val date = weekStart.plusDays(daysIntoWeek.toLong())
                     val label = date.dayOfWeek.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-                    val value = aggregateForDate(date, mangaStats, novelStats)
+                    val value = aggregateForDate(date, mangaStats, novelStats, animeHistory)
                     val pOffset = ChronoUnit.DAYS.between(now, date).toInt()
                     StatsData.HistoryPoint(label, value, pOffset)
                 }
@@ -646,7 +798,7 @@ class StatsScreenModel(
                     val wStart = firstMonday.plusWeeks(weeksIntoMonth.toLong())
                     val wEnd = wStart.plusDays(6)
                     val label = "W${wStart.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}"
-                    val value = aggregateForRange(wStart, wEnd, mangaStats, novelStats)
+                    val value = aggregateForRange(wStart, wEnd, mangaStats, novelStats, animeHistory)
                     val pOffset = ChronoUnit.WEEKS.between(
                         now.with(DayOfWeek.MONDAY),
                         wStart,
@@ -659,7 +811,7 @@ class StatsScreenModel(
                 (0..11).map { monthsIntoYear ->
                     val mDate = yearStart.plusMonths(monthsIntoYear.toLong())
                     val label = mDate.month.getDisplayName(TextStyle.SHORT, Locale.getDefault())
-                    val value = aggregateForMonth(mDate, mangaStats, novelStats)
+                    val value = aggregateForMonth(mDate, mangaStats, novelStats, animeHistory)
                     val pOffset = ChronoUnit.MONTHS.between(
                         now.withDayOfMonth(1),
                         mDate.withDayOfMonth(1),
@@ -673,7 +825,7 @@ class StatsScreenModel(
                     val label = yDate.year.toString()
                     val yStart = yDate.withDayOfYear(1)
                     val yEnd = yDate.withDayOfYear(yDate.lengthOfYear())
-                    val value = aggregateForRange(yStart, yEnd, mangaStats, novelStats)
+                    val value = aggregateForRange(yStart, yEnd, mangaStats, novelStats, animeHistory)
                     val pOffset = -yearsAgo
                     StatsData.HistoryPoint(label, value, pOffset)
                 }
@@ -685,6 +837,7 @@ class StatsScreenModel(
         date: LocalDate,
         mangaStats: List<com.canopus.chimareader.data.MangaStats>,
         novelStats: List<Statistics>,
+        animeHistory: List<AnimeHistory>,
     ): Long {
         val dateKey = date.format(DateTimeFormatter.ofPattern("yyyy-MM-dd"))
         val mangaValue = mangaStats
@@ -695,7 +848,11 @@ class StatsScreenModel(
             .filter { it.dateKey == dateKey }
             .sumOf { (it.readingTime * 1000).toLong() }
 
-        return mangaValue + novelValue
+        val animeValue = animeHistory
+            .filter { it.localDate() == date }
+            .sumOf { it.watchDuration }
+
+        return mangaValue + novelValue + animeValue
     }
 
     private fun aggregateForRange(
@@ -703,6 +860,7 @@ class StatsScreenModel(
         end: LocalDate,
         mangaStats: List<com.canopus.chimareader.data.MangaStats>,
         novelStats: List<Statistics>,
+        animeHistory: List<AnimeHistory>,
     ): Long {
         val startStr = start.toString()
         val endStr = end.toString()
@@ -715,13 +873,21 @@ class StatsScreenModel(
             .filter { it.dateKey in startStr..endStr }
             .sumOf { (it.readingTime * 1000).toLong() }
 
-        return mangaValue + novelValue
+        val animeValue = animeHistory
+            .filter { entry ->
+                val entryDate = entry.localDate() ?: return@filter false
+                !entryDate.isBefore(start) && !entryDate.isAfter(end)
+            }
+            .sumOf { it.watchDuration }
+
+        return mangaValue + novelValue + animeValue
     }
 
     private fun aggregateForMonth(
         monthDate: LocalDate,
         mangaStats: List<com.canopus.chimareader.data.MangaStats>,
         novelStats: List<Statistics>,
+        animeHistory: List<AnimeHistory>,
     ): Long {
         val yearMonth = YearMonth.from(monthDate)
 
@@ -747,6 +913,14 @@ class StatsScreenModel(
             }
             .sumOf { (it.readingTime * 1000).toLong() }
 
-        return mangaValue + novelValue
+        val animeValue = animeHistory
+            .filter { entry -> entry.localDate()?.let { YearMonth.from(it) == yearMonth } == true }
+            .sumOf { it.watchDuration }
+
+        return mangaValue + novelValue + animeValue
+    }
+
+    private fun AnimeHistory.localDate(): LocalDate? {
+        return watchedAt?.toInstant()?.atZone(ZoneId.systemDefault())?.toLocalDate()
     }
 }

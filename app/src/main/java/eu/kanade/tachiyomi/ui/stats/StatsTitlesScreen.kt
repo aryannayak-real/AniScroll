@@ -36,6 +36,9 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import tachiyomi.domain.entries.anime.interactor.GetLibraryAnime
+import tachiyomi.domain.entries.anime.interactor.GetSeenAnimeNotInLibraryView
+import tachiyomi.domain.history.interactor.GetAllAnimeHistory
 import tachiyomi.domain.manga.interactor.GetLibraryManga
 import tachiyomi.domain.manga.interactor.GetReadMangaNotInLibraryView
 import tachiyomi.domain.manga.model.Manga
@@ -70,6 +73,7 @@ data class StatsTitleItem(
     val author: String?,
     val coverData: Any?,
     val isNovel: Boolean,
+    val isAnime: Boolean = false,
     val lastReadDate: LocalDate?,
     val readDurationMs: Long,
     val charactersRead: Int,
@@ -91,6 +95,9 @@ class StatsTitlesScreenModel(
     private val novelReadingStatsRepository: tachiyomi.domain.novel.repository.NovelReadingStatsRepository = Injekt.get(),
     private val getLibraryNovels: GetLibraryNovels = Injekt.get(),
     private val getReadNovelNotInLibraryView: GetReadNovelNotInLibraryView = Injekt.get(),
+    private val getLibraryAnime: GetLibraryAnime = Injekt.get(),
+    private val getSeenAnimeNotInLibraryView: GetSeenAnimeNotInLibraryView = Injekt.get(),
+    private val getAllAnimeHistory: GetAllAnimeHistory = Injekt.get(),
 ) : StateScreenModel<StatsTitlesState>(StatsTitlesState.Loading) {
 
     private var rawTitles = emptyList<StatsTitleItem>()
@@ -196,7 +203,40 @@ class StatsTitlesScreenModel(
                 emptyList()
             }
 
-            // 3. Load Stats to compute last read time, duration, and characters
+            // 3. Get filtered Anime
+            val animeList = if (statsType == StatsType.All || statsType == StatsType.Anime) {
+                runCatching {
+                    val libraryAnime = getLibraryAnime.await()
+                    if (allRead) {
+                        libraryAnime + getSeenAnimeNotInLibraryView.await()
+                    } else {
+                        libraryAnime
+                    }
+                }.getOrNull().orEmpty()
+                    .distinctBy { it.id }
+                    .filter { libraryAnime ->
+                        val anime = libraryAnime.anime
+                        val source = sourceManager.getOrStub(anime.source)
+                        val profileId = resolver.resolve(
+                            animeId = libraryAnime.id,
+                            sourceId = anime.source,
+                            sourceLang = source.lang,
+                        ).id
+                        activeProfileId == null || profileId == activeProfileId
+                    }
+            } else {
+                emptyList()
+            }
+
+            val animeHistoryGrouped = if (animeList.isNotEmpty()) {
+                runCatching { getAllAnimeHistory.await() }
+                    .getOrNull().orEmpty()
+                    .groupBy { it.animeId }
+            } else {
+                emptyMap()
+            }
+
+            // 4. Load Stats to compute last read time, duration, and characters
             val allMangaStats = MangaStatsStorage.loadAll(context)
             val mangaStatsGrouped = allMangaStats.groupBy { it.mangaId }
 
@@ -255,6 +295,31 @@ class StatsTitlesScreenModel(
                 )
             }
 
+            // Process Anime
+            animeList.forEach { libraryAnime ->
+                val anime = libraryAnime.anime
+                val history = animeHistoryGrouped[anime.id].orEmpty()
+                val totalDuration = history.sumOf { it.watchDuration }
+                val lastWatched = history.mapNotNull { entry ->
+                    entry.watchedAt?.toInstant()?.atZone(java.time.ZoneId.systemDefault())?.toLocalDate()
+                }.maxOrNull()
+
+                titleItems.add(
+                    StatsTitleItem(
+                        id = anime.id.toString(),
+                        title = anime.title,
+                        author = anime.author,
+                        coverData = anime,
+                        isNovel = false,
+                        isAnime = true,
+                        lastReadDate = lastWatched,
+                        readDurationMs = totalDuration,
+                        charactersRead = 0,
+                        dateAdded = anime.dateAdded,
+                    ),
+                )
+            }
+
             rawTitles = titleItems
         }
     }
@@ -279,7 +344,11 @@ class StatsTitlesScreen(
 
         Scaffold(
             topBar = { scrollBehavior ->
-                val titleText = stringResource(MR.strings.label_stats) + " - " + if (allRead) "All read" else "In library"
+                val titleText = stringResource(MR.strings.label_stats) + " - " + when {
+                    allRead && statsType == StatsType.Anime -> "All watched"
+                    allRead -> "All read"
+                    else -> "In library"
+                }
                 SearchToolbar(
                     titleContent = { AppBarTitle(titleText) },
                     searchQuery = successState?.searchQuery,
@@ -350,6 +419,7 @@ class StatsTitlesScreen(
                                 StatsScreen(
                                     titleId = item.id,
                                     isNovel = item.isNovel,
+                                    isAnime = item.isAnime,
                                     titleName = item.title,
                                 ),
                             )

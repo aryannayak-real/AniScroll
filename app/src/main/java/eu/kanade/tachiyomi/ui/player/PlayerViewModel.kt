@@ -167,6 +167,7 @@ import kotlin.collections.first
 import kotlin.coroutines.cancellation.CancellationException
 
 private const val VIDEO_SELECTION_DELIMITER = "\u001e"
+private const val MAX_WATCH_TICK_GAP_MS = 6_000L
 class PlayerViewModelProviderFactory(
     private val activity: PlayerActivity,
 ) : ViewModelProvider.Factory {
@@ -218,6 +219,11 @@ class PlayerViewModel @JvmOverloads constructor(
 
     private val _currentEpisode = MutableStateFlow<Episode?>(null)
     val currentEpisode = _currentEpisode.asStateFlow()
+
+    // Wall-clock watch time accumulated since the last history write. Anime stats
+    // read this from the animehistory.watch_duration column.
+    private var lastWatchTickMs = 0L
+    private var pendingWatchDurationMs = 0L
 
     private val _currentAnime = MutableStateFlow<Anime?>(null)
     val currentAnime = _currentAnime.asStateFlow()
@@ -1034,6 +1040,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun pause() {
+        lastWatchTickMs = 0L
         activity.player.paused = true
         _paused.update { true }
         runCatching {
@@ -1042,6 +1049,7 @@ class PlayerViewModel @JvmOverloads constructor(
     }
 
     fun unpause() {
+        lastWatchTickMs = 0L
         restartIfAtEnd()
         clearEndOfFileState()
         activity.player.paused = false
@@ -2205,6 +2213,9 @@ class PlayerViewModel @JvmOverloads constructor(
         mediaTitle.update { _ -> episode.name }
         _isEpisodeOnline.update { _ -> isEpisodeOnline() == true }
         MPVLib.setPropertyDouble("user-data/current-anime/episode-number", episode.episode_number.toDouble())
+        // Start a fresh watch-time window for the newly loaded episode.
+        lastWatchTickMs = 0L
+        pendingWatchDurationMs = 0L
     }
 
     private fun initEpisodeList(anime: Anime, selectedEpisodeId: Long): List<Episode> {
@@ -2548,6 +2559,8 @@ class PlayerViewModel @JvmOverloads constructor(
         if (episodeId == -1L) return
         if (duration == 0) return
 
+        trackWatchTimeTick()
+
         val seconds = position * 1000L
         val totalSeconds = duration * 1000L
         // Save last second seen and mark as seen if needed
@@ -2573,6 +2586,22 @@ class PlayerViewModel @JvmOverloads constructor(
         val inDownloadRange = seconds.toDouble() / totalSeconds > 0.35
         if (inDownloadRange) {
             downloadNextEpisodes()
+        }
+    }
+
+    /**
+     * Counts real elapsed playback time between the player's per-second ticks.
+     * Gaps longer than [MAX_WATCH_TICK_GAP_MS] are treated as a pause/buffer and
+     * ignored so idle time is not recorded as watch time.
+     */
+    private fun trackWatchTimeTick() {
+        val now = System.currentTimeMillis()
+        val previous = lastWatchTickMs
+        lastWatchTickMs = now
+        if (previous == 0L) return
+        val delta = now - previous
+        if (delta in 1..MAX_WATCH_TICK_GAP_MS) {
+            pendingWatchDurationMs += delta
         }
     }
 
@@ -2635,9 +2664,13 @@ class PlayerViewModel @JvmOverloads constructor(
      * Called when episode is changed in player or when activity is paused.
      */
     private fun saveWatchingProgress(episode: Episode) {
+        // Read and reset on the caller thread so concurrent saves (per-second
+        // progress + lifecycle pause) cannot persist the same time twice.
+        val sessionWatchDuration = pendingWatchDurationMs
+        pendingWatchDurationMs = 0L
         viewModelScope.launchNonCancellable {
             saveEpisodeProgress(episode)
-            saveEpisodeHistory(episode)
+            saveEpisodeHistory(episode, sessionWatchDuration)
         }
     }
 
@@ -2662,12 +2695,12 @@ class PlayerViewModel @JvmOverloads constructor(
     /**
      * Saves this [episode] last seen history if incognito mode isn't on.
      */
-    private suspend fun saveEpisodeHistory(episode: Episode) {
+    private suspend fun saveEpisodeHistory(episode: Episode, sessionWatchDuration: Long) {
         if (!incognitoMode) {
             val episodeId = episode.id!!
             val seenAt = Date()
             upsertAnimeHistory.await(
-                AnimeHistoryUpdate(episodeId, seenAt, 0),
+                AnimeHistoryUpdate(episodeId, seenAt, sessionWatchDuration.coerceAtLeast(0L)),
             )
         }
     }

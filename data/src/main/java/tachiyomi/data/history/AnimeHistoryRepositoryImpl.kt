@@ -35,6 +35,12 @@ class AnimeHistoryRepositoryImpl(
         }
     }
 
+    override suspend fun getAllHistory(): List<AnimeHistory> {
+        return handler.awaitList {
+            animehistoryQueries.getAllHistory(AnimeHistoryMapper::mapAnimeHistoryWithAnime)
+        }
+    }
+
     override suspend fun resetHistory(historyIds: List<Long>) {
         try {
             handler.await(inTransaction = true) {

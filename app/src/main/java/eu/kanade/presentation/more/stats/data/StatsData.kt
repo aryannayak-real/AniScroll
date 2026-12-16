@@ -18,17 +18,22 @@ sealed interface StatsData {
         val ankiCardsAdded: Int,
         val charactersRead: Int,
         val charactersPerHour: Int?,
+        val libraryAnimeCount: Int = 0,
+        val completedAnimeCount: Int = 0,
     ) : StatsData
 
     data class Titles(
         val startedMangaCount: Int,
         val localMangaCount: Int,
+        val startedAnimeCount: Int = 0,
     ) : StatsData
 
     data class Chapters(
         val totalChapterCount: Int,
         val readChapterCount: Int,
         val downloadCount: Int,
+        val totalEpisodeCount: Int = 0,
+        val watchedEpisodeCount: Int = 0,
     ) : StatsData
 
     data class Trackers(
@@ -42,4 +47,5 @@ enum class StatsType {
     All,
     Manga,
     Novels,
+    Anime,
 }
