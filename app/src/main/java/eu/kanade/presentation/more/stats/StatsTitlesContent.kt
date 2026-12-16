@@ -27,11 +27,15 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import eu.kanade.presentation.entries.anime.components.AnimeCover
+import eu.kanade.presentation.entries.anime.components.AnimeCoverHide
 import eu.kanade.presentation.manga.components.MangaCover
 import eu.kanade.presentation.manga.components.MangaCoverHide
 import eu.kanade.tachiyomi.ui.stats.StatsTitleItem
 import eu.kanade.tachiyomi.ui.stats.StatsTitlesState
 import eu.kanade.tachiyomi.util.lang.toCountString
+import tachiyomi.domain.entries.anime.model.Anime
+import tachiyomi.domain.entries.anime.model.asAnimeCover
 import tachiyomi.domain.manga.model.Manga
 import tachiyomi.domain.manga.model.asMangaCover
 import java.io.File
@@ -63,7 +67,7 @@ fun StatsTitlesContent(
         contentPadding = paddingValues,
         modifier = Modifier.fillMaxSize(),
     ) {
-        items(state.titles, key = { "${it.isNovel}_${it.id}" }) { item ->
+        items(state.titles, key = { "${it.isNovel}_${it.isAnime}_${it.id}" }) { item ->
             StatsTitleListItem(
                 item = item,
                 onClick = { onTitleClick(item) },
@@ -105,6 +109,19 @@ private fun StatsTitleListItem(
                     MangaCoverHide.Book(
                         modifier = Modifier.fillMaxSize(),
                         size = MangaCover.Size.Medium,
+                    )
+                }
+            } else if (item.isAnime) {
+                val anime = item.coverData as? Anime
+                if (anime != null) {
+                    AnimeCover.Book(
+                        modifier = Modifier.fillMaxSize(),
+                        data = anime.asAnimeCover(),
+                        size = AnimeCover.Size.Medium,
+                    )
+                } else {
+                    AnimeCoverHide.Book(
+                        modifier = Modifier.fillMaxSize(),
                     )
                 }
             } else {
@@ -151,19 +168,21 @@ private fun StatsTitleListItem(
             }
 
             val infoText = buildString {
+                val action = if (item.isAnime) "watched" else "read"
                 if (item.readDurationMs > 0) {
                     append(formatDuration(item.readDurationMs))
-                    append(" read")
+                    append(" ")
+                    append(action)
                     if (item.charactersRead > 0) {
                         append(" • ")
                         append(item.charactersRead.toCountString())
                         append(" characters")
                     }
                 } else if (item.lastReadDate != null) {
-                    append("Last read: ")
+                    append(if (item.isAnime) "Last watched: " else "Last read: ")
                     append(item.lastReadDate.format(DateTimeFormatter.ofPattern("MMM d, yyyy")))
                 } else {
-                    append("Unread")
+                    append(if (item.isAnime) "Unwatched" else "Unread")
                 }
             }
             Text(

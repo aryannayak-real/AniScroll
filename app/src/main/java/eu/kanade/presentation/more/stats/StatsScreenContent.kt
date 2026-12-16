@@ -42,7 +42,9 @@ import androidx.compose.material.icons.outlined.LocalFireDepartment
 import androidx.compose.material.icons.outlined.LocalLibrary
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.ModeEdit
+import androidx.compose.material.icons.outlined.OndemandVideo
 import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.SdCard
@@ -51,6 +53,7 @@ import androidx.compose.material.icons.outlined.Star
 import androidx.compose.material.icons.outlined.Style
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.outlined.TrendingUp
+import androidx.compose.material.icons.outlined.VideoLibrary
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -504,6 +507,7 @@ private fun StatsGrid(
     onLibraryCardClick: (() -> Unit)? = null,
 ) {
     val iconColor = MaterialTheme.colorScheme.primary
+    val isAnime = state.statsType == StatsType.Anime
 
     Column(
         modifier = Modifier
@@ -518,16 +522,30 @@ private fun StatsGrid(
                     MetricCard(MetricData(state.overview.readingStreak.toString(), "Streak", "day", Icons.Outlined.LocalFireDepartment, iconColor))
                 }
                 Box(modifier = Modifier.weight(1f)) {
-                    MetricCard(MetricData(state.overview.ankiCardsAdded.toCountString(), "Added cards", null, Icons.Outlined.Style, iconColor))
+                    if (isAnime) {
+                        MetricCard(
+                            MetricData(
+                                state.chapters.watchedEpisodeCount.toCountString(),
+                                "Episodes watched",
+                                null,
+                                Icons.Outlined.PlayCircleOutline,
+                                iconColor,
+                            ),
+                        )
+                    } else {
+                        MetricCard(MetricData(state.overview.ankiCardsAdded.toCountString(), "Added cards", null, Icons.Outlined.Style, iconColor))
+                    }
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(modifier = Modifier.weight(1f)) {
-                    MetricCard(MetricData(state.overview.charactersRead.toCountString(), "Characters read", null, Icons.Outlined.TextFields, iconColor))
-                }
-                Box(modifier = Modifier.weight(1f)) {
-                    MetricCard(MetricData(state.overview.charactersPerHour?.toCountString() ?: "0", "Avg speed", "ch/h", Icons.Outlined.Speed, iconColor))
+            if (!isAnime) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        MetricCard(MetricData(state.overview.charactersRead.toCountString(), "Characters read", null, Icons.Outlined.TextFields, iconColor))
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        MetricCard(MetricData(state.overview.charactersPerHour?.toCountString() ?: "0", "Avg speed", "ch/h", Icons.Outlined.Speed, iconColor))
+                    }
                 }
             }
 
@@ -554,29 +572,56 @@ private fun StatsGrid(
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         MetricCard(
-                            data = MetricData(state.overview.libraryMangaCount.toCountString(), if (allRead) "All read" else "In library", null, Icons.Outlined.LibraryBooks, iconColor),
+                            data = MetricData(
+                                (if (isAnime) state.overview.libraryAnimeCount else state.overview.libraryMangaCount).toCountString(),
+                                if (allRead) "All watched" else if (isAnime) "Anime" else "In library",
+                                null,
+                                if (isAnime) Icons.Outlined.OndemandVideo else Icons.Outlined.LibraryBooks,
+                                iconColor,
+                            ),
                             onClick = onLibraryCardClick,
                         )
                     }
                     Box(modifier = Modifier.weight(1f)) {
-                        MetricCard(MetricData(state.titles.localMangaCount.toCountString(), "Local", null, Icons.Outlined.SdCard, iconColor))
+                        if (isAnime) {
+                            MetricCard(MetricData(state.titles.startedAnimeCount.toCountString(), "Started", null, Icons.Outlined.PlayArrow, iconColor))
+                        } else {
+                            MetricCard(MetricData(state.titles.localMangaCount.toCountString(), "Local", null, Icons.Outlined.SdCard, iconColor))
+                        }
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        MetricCard(MetricData(state.titles.startedMangaCount.toCountString(), "Started", null, Icons.Outlined.PlayArrow, iconColor))
+                    if (!isAnime) {
+                        Box(modifier = Modifier.weight(1f)) {
+                            MetricCard(MetricData(state.titles.startedMangaCount.toCountString(), "Started", null, Icons.Outlined.PlayArrow, iconColor))
+                        }
                     }
                     Box(modifier = Modifier.weight(1f)) {
-                        MetricCard(MetricData(state.overview.completedMangaCount.toCountString(), "Completed", null, Icons.Outlined.DoneAll, iconColor))
+                        MetricCard(
+                            MetricData(
+                                (if (isAnime) state.overview.completedAnimeCount else state.overview.completedMangaCount).toCountString(),
+                                "Completed",
+                                null,
+                                Icons.Outlined.DoneAll,
+                                iconColor,
+                            ),
+                        )
+                    }
+                    if (isAnime) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
         }
 
-        // Chapters Section
+        // Chapters / Episodes Section
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
-                text = "Chapters",
+                text = when (state.statsType) {
+                    StatsType.Anime -> "Episodes"
+                    StatsType.All -> "Chapters & Episodes"
+                    else -> "Chapters"
+                },
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.primary,
                 fontWeight = FontWeight.Bold,
@@ -584,13 +629,29 @@ private fun StatsGrid(
             )
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(modifier = Modifier.weight(1f)) {
-                    MetricCard(MetricData(state.chapters.totalChapterCount.toCountString(), "Total", null, Icons.Outlined.MenuBook, iconColor))
+                    MetricCard(
+                        MetricData(
+                            (if (isAnime) state.chapters.totalEpisodeCount else state.chapters.totalChapterCount).toCountString(),
+                            "Total",
+                            null,
+                            if (isAnime) Icons.Outlined.VideoLibrary else Icons.Outlined.MenuBook,
+                            iconColor,
+                        ),
+                    )
                 }
                 Box(modifier = Modifier.weight(1f)) {
-                    MetricCard(MetricData(state.chapters.readChapterCount.toCountString(), "Read", null, Icons.Outlined.History, iconColor))
+                    MetricCard(
+                        MetricData(
+                            (if (isAnime) state.chapters.watchedEpisodeCount else state.chapters.readChapterCount).toCountString(),
+                            if (isAnime) "Watched" else "Read",
+                            null,
+                            Icons.Outlined.History,
+                            iconColor,
+                        ),
+                    )
                 }
             }
-            if (state.statsType != StatsType.Novels && !isSingleTitle) {
+            if (state.statsType != StatsType.Novels && state.statsType != StatsType.Anime && !isSingleTitle) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Box(modifier = Modifier.weight(1f)) {
                         MetricCard(MetricData(state.chapters.downloadCount.toCountString(), "Downloaded", null, Icons.Outlined.Download, iconColor))
@@ -601,7 +662,7 @@ private fun StatsGrid(
         }
 
         // Trackers Section
-        if (state.statsType != StatsType.Novels && !isSingleTitle) {
+        if (state.statsType != StatsType.Novels && state.statsType != StatsType.Anime && !isSingleTitle) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     text = "Trackers",

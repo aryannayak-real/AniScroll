@@ -27,7 +27,7 @@ android {
         applicationId = "app.chimahon"
 
         versionCode = releaseVersionCode ?: 3
-        versionName = releaseVersionName ?: "1.1.0"
+        versionName = releaseVersionName ?: "1.2.1"
 
         buildConfigField("String", "COMMIT_COUNT", "\"${getCommitCount()}\"")
         buildConfigField("String", "COMMIT_SHA", "\"${getGitSha()}\"")

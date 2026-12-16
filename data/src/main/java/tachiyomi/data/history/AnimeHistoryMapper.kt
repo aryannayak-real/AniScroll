@@ -18,6 +18,20 @@ object AnimeHistoryMapper {
         watchDuration = watchDuration,
     )
 
+    fun mapAnimeHistoryWithAnime(
+        id: Long,
+        episodeId: Long,
+        animeId: Long,
+        watchedAt: Date?,
+        watchDuration: Long,
+    ): AnimeHistory = AnimeHistory(
+        id = id,
+        episodeId = episodeId,
+        watchedAt = watchedAt,
+        watchDuration = watchDuration,
+        animeId = animeId,
+    )
+
     fun mapAnimeHistoryWithRelations(
         historyId: Long,
         animeId: Long,

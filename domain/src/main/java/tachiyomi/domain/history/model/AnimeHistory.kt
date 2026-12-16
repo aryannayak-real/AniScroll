@@ -7,4 +7,5 @@ data class AnimeHistory(
     val episodeId: Long,
     val watchedAt: Date?,
     val watchDuration: Long,
+    val animeId: Long = 0L,
 )
