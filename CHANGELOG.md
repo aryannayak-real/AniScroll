@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- About: the Website link now opens the official AniScroll website instead of the Komikku site.
+
 ## [1.2.1] - 2026-12-16
 
 ### Added

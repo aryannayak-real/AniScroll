@@ -260,7 +260,7 @@ class AboutScreen : Screen() {
                         LinkIcon(
                             label = stringResource(MR.strings.website),
                             icon = Icons.Outlined.Public,
-                            url = "https://komikku-app.github.io",
+                            url = "https://aryannayak-real.github.io/aniscroll-website/",
                         )
                         LinkIcon(
                             label = "Discord",
