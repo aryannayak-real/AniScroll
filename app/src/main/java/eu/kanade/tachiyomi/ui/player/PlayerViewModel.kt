@@ -2595,6 +2595,10 @@ class PlayerViewModel @JvmOverloads constructor(
      * ignored so idle time is not recorded as watch time.
      */
     private fun trackWatchTimeTick() {
+        if (paused.value) {
+            lastWatchTickMs = 0L
+            return
+        }
         val now = System.currentTimeMillis()
         val previous = lastWatchTickMs
         lastWatchTickMs = now

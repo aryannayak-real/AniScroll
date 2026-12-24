@@ -382,11 +382,11 @@ class StatsScreenModel(
                 StatsType.Anime -> 0
             }
 
-            val totalTimeMs = when (currentStatsType) {
-                StatsType.All -> mangaTimeMs + novelTimeMs + animeWatchDuration
+            val readingTimeMs = when (currentStatsType) {
+                StatsType.All -> mangaTimeMs + novelTimeMs
                 StatsType.Manga -> mangaTimeMs
                 StatsType.Novels -> novelTimeMs
-                StatsType.Anime -> animeWatchDuration
+                StatsType.Anime -> 0L
             }
 
             // All-time totals are intentionally independent of the selected date
@@ -411,14 +411,35 @@ class StatsScreenModel(
                 StatsType.Anime -> allTimeAnimeMs
             }
 
-            val charactersPerHour = if (totalTimeMs > 0) {
-                (totalChars.toDouble() / (totalTimeMs / 3600000.0)).toInt()
+            val charactersPerHour = if (readingTimeMs > 0) {
+                (totalChars.toDouble() / (readingTimeMs / 3600000.0)).toInt()
             } else {
                 null
             }
 
-            val streak = calculateStreak(libraryFilteredMangaStats, allNovelStatsList, allAnimeHistory)
-            val historyPoints = calculateHistoryPoints(libraryFilteredMangaStats, allNovelStatsList, allAnimeHistory, dateScale, dateOffset)
+            val streakMangaStats = if (currentStatsType == StatsType.All || currentStatsType == StatsType.Manga) {
+                libraryFilteredMangaStats
+            } else {
+                emptyList()
+            }
+            val streakNovelStats = if (currentStatsType == StatsType.All || currentStatsType == StatsType.Novels) {
+                allNovelStatsList
+            } else {
+                emptyList()
+            }
+            val streakAnimeHistory = if (currentStatsType == StatsType.All || currentStatsType == StatsType.Anime) {
+                allAnimeHistory
+            } else {
+                emptyList()
+            }
+            val streak = calculateStreak(streakMangaStats, streakNovelStats, streakAnimeHistory)
+            val historyPoints = calculateHistoryPoints(
+                streakMangaStats,
+                streakNovelStats,
+                streakAnimeHistory,
+                dateScale,
+                dateOffset,
+            )
 
             // Calculate avg per day
             val avgDurationPerDay = if (dateScale != StatsDateScale.Day && dateScale != StatsDateScale.AllTime) {
