@@ -254,17 +254,25 @@ class AnimeDownloadManager(
 
     suspend fun renameEpisode(source: AnimeSource, anime: Anime, oldEpisode: Episode, newEpisode: Episode) {
         val oldNames = provider.getValidEpisodeDirNames(oldEpisode.name, oldEpisode.scanlator)
-        val animeDir = provider.getAnimeDir(anime.title, source)
+        // Use the existing directory without creating a new anime folder as a side effect.
+        val animeDir = provider.findAnimeDir(anime.title, source) ?: return
 
         val oldFolder = oldNames.asSequence()
             .mapNotNull { animeDir.findFile(it) }
-            .firstOrNull()
+            .firstOrNull() ?: return
 
         val newName = provider.getEpisodeDirName(newEpisode.name, newEpisode.scanlator)
+        if (oldFolder.name == newName) return
 
-        if (oldFolder?.name == newName) return
+        // Never replace an already-downloaded episode with a different one.
+        if (animeDir.findFile(newName) != null) {
+            logcat(LogPriority.ERROR) {
+                "Skipped episode folder rename because target already exists: $newName"
+            }
+            return
+        }
 
-        if (oldFolder?.renameTo(newName) == true) {
+        if (oldFolder.renameTo(newName)) {
             cache.removeEpisode(oldEpisode, anime)
             cache.addEpisode(newName, animeDir, anime)
         } else {

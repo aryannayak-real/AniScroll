@@ -95,6 +95,7 @@ import eu.kanade.tachiyomi.ui.category.CategoryScreen
 import eu.kanade.tachiyomi.ui.home.HomeScreen
 import eu.kanade.tachiyomi.ui.library.LibraryModeTitleContent
 import eu.kanade.tachiyomi.ui.library.LibraryViewMode
+import eu.kanade.tachiyomi.ui.main.MainActivity
 import eu.kanade.tachiyomi.util.system.toast
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.collections.immutable.toImmutableList
@@ -150,6 +151,12 @@ fun Screen.NovelLibraryScreen(
     val state: NovelLibraryScreenModel.State by screenModel.state.collectAsState()
 
     val context = LocalContext.current
+    val mainActivity = context as? MainActivity
+    LaunchedEffect(state.isLoading) {
+        if (!state.isLoading) {
+            mainActivity?.ready = true
+        }
+    }
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
     val ttuSyncManager = remember {

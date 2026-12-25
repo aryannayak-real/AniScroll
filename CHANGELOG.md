@@ -5,6 +5,10 @@
 ### Fixed
 
 - About: the Website link now opens the official AniScroll website.
+- Security: the novel reader now enforces the app lock when the app returns to the foreground.
+- Novel library: fixed the startup splash delay, duplicate toolbar counts, search by author/folder, and blank zero-result search screens.
+- Anime downloads: downloaded episode folders now follow episode title and scanlator changes during source sync, and the anime download cache is invalidated with the regular download cache.
+- Updater: canceling an update now stops the active download and clears the correct notification.
 - Statistics: the Anime and Novels tabs now exclude manga reading history from their graphs and streaks, so each tab reflects only its own activity.
 - Statistics: the All tab now calculates average reading speed from manga and novel reading time only, excluding anime watch time.
 - Player: scrubbing the seek bar while paused no longer records elapsed time as anime watch time.

@@ -37,6 +37,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.internal.http2.ErrorCode
 import okhttp3.internal.http2.StreamResetException
 import tachiyomi.core.common.i18n.stringResource
@@ -61,6 +62,12 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
     // KMK -->
     private val exhPreferences = Injekt.get<ExhPreferences>()
     // KMK <--
+
+    @Volatile
+    private var activeCall: Call? = null
+
+    @Volatile
+    private var stopRequested = false
 
     override suspend fun doWork(): Result {
         // KMK -->
@@ -98,13 +105,16 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         instance = WeakReference(this)
         // KMK <--
 
-        withIOContext {
-            downloadApk(title, url)
+        try {
+            withIOContext {
+                downloadApk(title, url)
+            }
+        } finally {
+            // KMK -->
+            activeCall = null
+            instance = null
+            // KMK <--
         }
-
-        // KMK -->
-        instance = null
-        // KMK <--
 
         return Result.success()
     }
@@ -167,6 +177,8 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             }
         }
 
+        val isCancelled = { stopRequested || isStopped }
+
         try {
             // File where the apk will be saved.
             // KMK -->
@@ -180,8 +192,18 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
             // KMK <--
 
             // KMK -->
-            network.downloadFileWithResume(url, apkFile, progressListener)
-            if (isStopped) {
+            network.downloadFileWithResume(
+                url = url,
+                outputFile = apkFile,
+                progressListener = progressListener,
+                isCancelled = isCancelled,
+                onCallCreated = { call ->
+                    activeCall = call
+                    if (isCancelled()) call.cancel()
+                },
+            )
+            if (isCancelled()) {
+                notifier.cancel()
                 cancel()
                 return@coroutineScope
             }
@@ -198,7 +220,7 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         } catch (e: Exception) {
             xLogE("App update stopped:", e)
             val shouldCancel = e is CancellationException ||
-                isStopped ||
+                isCancelled() ||
                 (e is StreamResetException && e.errorCode == ErrorCode.CANCEL)
             if (shouldCancel) {
                 notifier.cancel()
@@ -211,6 +233,8 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
                     // KMK <--
                 )
             }
+        } finally {
+            activeCall = null
         }
     }
 
@@ -343,7 +367,14 @@ class AppUpdateDownloadJob(private val context: Context, workerParams: WorkerPar
         }
 
         fun stop(context: Context) {
+            instance?.get()?.requestStop()
             context.workManager.cancelUniqueWork(TAG)
+            AppUpdateNotifier(context).cancel()
         }
+    }
+
+    private fun requestStop() {
+        stopRequested = true
+        activeCall?.cancel()
     }
 }

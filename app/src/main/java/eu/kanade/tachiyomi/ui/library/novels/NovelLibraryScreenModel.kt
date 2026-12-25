@@ -517,9 +517,14 @@ class NovelLibraryScreenModel(
         val isLibraryEmpty: Boolean = books.isEmpty() && sourceNovels.isEmpty()
         val selectionMode: Boolean = selection.isNotEmpty()
 
+        private val activeSearchTerm: String?
+            get() = searchQuery?.trim()?.takeIf { it.isNotEmpty() }
+
         val displayedCategories: List<NovelCategory>
-            get() = categories.filterNot {
-                it.isSystemCategory && getItemsForCategory(it).isEmpty()
+            get() = categories.filterNot { category ->
+                // Keep the system category visible during a search when it has
+                // unfiltered entries, so zero matches render the empty-result screen.
+                category.isSystemCategory && !hasAnyItemInCategory(category)
             }.filterNot {
                 it.hidden && !showHiddenCategories
             }
@@ -530,56 +535,88 @@ class NovelLibraryScreenModel(
         val activeCategory: NovelCategory?
             get() = displayedCategories.getOrNull(coercedActiveCategoryIndex)
 
-        fun getItemsForCategory(category: NovelCategory): List<NovelLibraryItem> {
-            val query = searchQuery
-            val localItems = books
-                .filter { query == null || it.title?.contains(query, ignoreCase = true) == true }
-                .map { NovelLibraryItem.LocalBook(it) }
+        private fun collectLibraryItems(applySearch: Boolean): List<NovelLibraryItem> {
+            val localItems = books.map { NovelLibraryItem.LocalBook(it) }
+            val linkedNovelIds = linkedSourceNovelIds.values.toSet()
             val sourceItems = sourceNovels
                 // Local-source rows are represented by the file-scan cards above
                 // (LocalBook owns MISSING/add-files/folder routing); rendering both
                 // showed every import twice.
                 .filterNot { it.source == Novel.LOCAL_SOURCE_ID }
-                .filterNot { it.id in linkedSourceNovelIds.values }
-                .filter { query == null || it.title.contains(query, ignoreCase = true) }
-                .map { NovelLibraryItem.SourceNovel(it, unreadCount = unreadCounts[it.id]?.toInt() ?: 0, downloadCount = downloadCounts[it.id]?.toInt() ?: 0) }
+                .filterNot { it.id in linkedNovelIds }
+                .map {
+                    NovelLibraryItem.SourceNovel(
+                        novel = it,
+                        unreadCount = unreadCounts[it.id]?.toInt() ?: 0,
+                        downloadCount = downloadCounts[it.id]?.toInt() ?: 0,
+                    )
+                }
 
-            val knownCategoryIds = categories.map { it.id }.toSet()
-            val allItems = (localItems + sourceItems).filter { item ->
-                when (item) {
-                    is NovelLibraryItem.LocalBook -> {
-                        // Row joins win; the sidecar survives only for
-                        // never-registered books.
-                        val novelId = linkedSourceNovelIds[item.metadata.id] ?: localNovelIds[item.metadata.id]
-                        if (novelId != null) {
-                            val rowIds = novelCategoryIds[novelId].orEmpty().filter { it > 0L }
-                            if (category.isSystemCategory) {
-                                rowIds.isEmpty()
-                            } else {
-                                val dbId = category.id.toLongOrNull()
-                                dbId != null && rowIds.contains(dbId)
-                            }
-                        } else {
-                            val ids = item.metadata.normalizedCategoryIds(knownCategoryIds)
-                            if (category.isSystemCategory) {
-                                ids.isEmpty() || ids.contains(NovelCategory.UNCATEGORIZED_ID)
-                            } else {
-                                ids.contains(category.id)
-                            }
-                        }
-                    }
-                    is NovelLibraryItem.SourceNovel -> {
-                        // Absence of join rows = Default/system category (manga convention)
-                        val ids = novelCategoryIds[item.novel.id].orEmpty().filter { it > 0L }
+            val items = localItems + sourceItems
+            if (!applySearch) return items
+            val query = activeSearchTerm ?: return items
+            return items.filter { item ->
+                item.title.contains(query, ignoreCase = true) ||
+                    item.author?.contains(query, ignoreCase = true) == true ||
+                    (
+                        item is NovelLibraryItem.LocalBook &&
+                            item.metadata.title.isNullOrBlank() &&
+                            (
+                                item.metadata.id.contains(query, ignoreCase = true) ||
+                                    item.metadata.folder?.contains(query, ignoreCase = true) == true
+                                )
+                        )
+            }
+        }
+
+        private fun NovelLibraryItem.isInCategory(
+            category: NovelCategory,
+            knownCategoryIds: Set<String>,
+        ): Boolean {
+            return when (this) {
+                is NovelLibraryItem.LocalBook -> {
+                    // Row joins win; the sidecar survives only for never-registered books.
+                    val novelId = linkedSourceNovelIds[metadata.id] ?: localNovelIds[metadata.id]
+                    if (novelId != null) {
+                        val rowIds = novelCategoryIds[novelId].orEmpty().filter { it > 0L }
                         if (category.isSystemCategory) {
-                            ids.isEmpty()
+                            rowIds.isEmpty()
                         } else {
                             val dbId = category.id.toLongOrNull()
-                            dbId != null && ids.contains(dbId)
+                            dbId != null && rowIds.contains(dbId)
+                        }
+                    } else {
+                        val ids = metadata.normalizedCategoryIds(knownCategoryIds)
+                        if (category.isSystemCategory) {
+                            ids.isEmpty() || ids.contains(NovelCategory.UNCATEGORIZED_ID)
+                        } else {
+                            ids.contains(category.id)
                         }
                     }
                 }
+                is NovelLibraryItem.SourceNovel -> {
+                    // Absence of join rows = Default/system category (manga convention)
+                    val ids = novelCategoryIds[novel.id].orEmpty().filter { it > 0L }
+                    if (category.isSystemCategory) {
+                        ids.isEmpty()
+                    } else {
+                        val dbId = category.id.toLongOrNull()
+                        dbId != null && ids.contains(dbId)
+                    }
+                }
             }
+        }
+
+        private fun hasAnyItemInCategory(category: NovelCategory): Boolean {
+            val knownCategoryIds = categories.map { it.id }.toSet()
+            return collectLibraryItems(applySearch = false).any { it.isInCategory(category, knownCategoryIds) }
+        }
+
+        fun getItemsForCategory(category: NovelCategory): List<NovelLibraryItem> {
+            val knownCategoryIds = categories.map { it.id }.toSet()
+            val allItems = collectLibraryItems(applySearch = true)
+                .filter { it.isInCategory(category, knownCategoryIds) }
+
             val comparator: Comparator<NovelLibraryItem> = when (sortMode) {
                 SortMode.Alphabetical -> compareBy({ it.title.lowercase() }, { it.id })
                 SortMode.DateAdded -> compareBy<NovelLibraryItem> { item ->
@@ -637,7 +674,9 @@ class NovelLibraryScreenModel(
             val count = when {
                 !showCount -> null
                 !showTabs && category != null -> getItemCountForCategory(category)
-                else -> books.size + sourceNovels.size
+                // Count only cards that can actually be displayed. The raw source
+                // list also contains local-source rows mirrored by LocalBook cards.
+                else -> collectLibraryItems(applySearch = true).size
             }
             return LibraryToolbarTitle(title, count)
         }

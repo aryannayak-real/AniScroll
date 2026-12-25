@@ -7,6 +7,8 @@ import eu.kanade.domain.episode.model.toSEpisode
 import eu.kanade.tachiyomi.animesource.AnimeSource
 import eu.kanade.tachiyomi.animesource.model.SEpisode
 import eu.kanade.tachiyomi.animesource.online.AnimeHttpSource
+import eu.kanade.tachiyomi.data.animedownload.AnimeDownloadManager
+import eu.kanade.tachiyomi.data.animedownload.AnimeDownloadProvider
 import tachiyomi.data.episode.EpisodeSanitizer
 import tachiyomi.data.source.NoResultsException
 import tachiyomi.domain.entries.anime.model.Anime
@@ -28,6 +30,8 @@ class SyncEpisodesWithSource(
     private val updateAnime: UpdateAnime,
     private val updateEpisode: UpdateEpisode,
     private val getEpisodesByAnimeId: GetEpisodesByAnimeId,
+    private val animeDownloadManager: AnimeDownloadManager,
+    private val animeDownloadProvider: AnimeDownloadProvider,
 ) {
 
     /**
@@ -106,6 +110,7 @@ class SyncEpisodesWithSource(
                 newEpisodes.add(toAddEpisode)
             } else {
                 if (shouldUpdateDbEpisode.await(dbEpisode, episode)) {
+                    renameDownloadedEpisodeIfNeeded(source, anime, dbEpisode, episode)
                     var toChangeEpisode = dbEpisode.copy(
                         name = episode.name,
                         episodeNumber = episode.episodeNumber,
@@ -146,6 +151,11 @@ class SyncEpisodesWithSource(
 
         val deletedEpisodeNumberDateFetchMap = removedEpisodes.sortedByDescending { it.dateFetch }
             .associate { it.episodeNumber to it.dateFetch }
+        val uniqueRemovedEpisodeByNumber = removedEpisodes
+            .filter { it.isRecognizedNumber }
+            .groupBy { it.episodeNumber }
+            .mapNotNull { (number, episodes) -> episodes.singleOrNull()?.let { number to it } }
+            .toMap()
 
         // Date fetch is set in such a way that the upper ones will have bigger value than the lower ones
         // Sources MUST return the episodes from most to less recent, which is common.
@@ -154,6 +164,12 @@ class SyncEpisodesWithSource(
             var episode = toAddItem.copy(dateFetch = nowMillis + itemCount--)
 
             if (!episode.isRecognizedNumber || episode.episodeNumber !in deletedEpisodeNumbers) return@map episode
+
+            // A replaced episode keeps its number but may get a new title or
+            // scanlator. Keep the downloaded folder attached to the new entry.
+            uniqueRemovedEpisodeByNumber[episode.episodeNumber]?.let { previousEpisode ->
+                renameDownloadedEpisodeIfNeeded(source, anime, previousEpisode, episode)
+            }
 
             episode = episode.copy(
                 seen = episode.episodeNumber in deletedSeenEpisodeNumbers,
@@ -192,5 +208,28 @@ class SyncEpisodesWithSource(
         val reAddedUrls = reAdded.map { it.url }.toHashSet()
 
         return updatedToAdd.filterNot { it.url in reAddedUrls }
+    }
+
+    private suspend fun renameDownloadedEpisodeIfNeeded(
+        source: AnimeSource,
+        anime: Anime,
+        oldEpisode: Episode,
+        newEpisode: Episode,
+    ) {
+        val oldDirName = animeDownloadProvider.getEpisodeDirName(oldEpisode.name, oldEpisode.scanlator)
+        val newDirName = animeDownloadProvider.getEpisodeDirName(newEpisode.name, newEpisode.scanlator)
+        if (oldDirName == newDirName) return
+
+        // Check the actual download directory so a stale cache cannot hide a
+        // file that needs to be renamed.
+        val existingDir = animeDownloadProvider.findEpisodeDir(
+            episodeName = oldEpisode.name,
+            episodeScanlator = oldEpisode.scanlator,
+            animeTitle = anime.title,
+            source = source,
+        ) ?: return
+        if (existingDir.name == newDirName) return
+
+        animeDownloadManager.renameEpisode(source, anime, oldEpisode, newEpisode)
     }
 }

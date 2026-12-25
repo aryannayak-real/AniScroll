@@ -23,6 +23,10 @@ import chimahon.novel.sync.ttu.ReaderLifecycleAutoSyncEvent
 import chimahon.novel.sync.ttu.readerLifecycleAutoSyncPlan
 import chimahon.ocr.OcrLanguage
 import chimahon.ocr.OcrResult
+import eu.kanade.tachiyomi.core.security.SecurityPreferences
+import eu.kanade.tachiyomi.ui.base.delegate.SecureActivityDelegate
+import eu.kanade.tachiyomi.ui.security.UnlockActivity
+import eu.kanade.tachiyomi.util.system.AuthenticatorUtil.isAuthenticationSupported
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import tachiyomi.domain.novel.repository.NovelRepository
@@ -254,6 +258,7 @@ open class NovelReaderActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (pauseForAppLockIfNeeded()) return
         readerViewModel?.let { vm ->
             val idleMillis = vm.inactiveSinceMillis?.let { System.currentTimeMillis() - it }
             vm.inactiveSinceMillis = null
@@ -266,6 +271,25 @@ open class NovelReaderActivity : ComponentActivity() {
             }
         }
         setSystemBarsVisibility(showHud)
+    }
+
+    /**
+     * The novel reader is not a BaseActivity, so it does not inherit the normal
+     * secure-activity lifecycle. Check the same unlock state before resuming
+     * reader work so the reader cannot expose content behind the app lock.
+     */
+    private fun pauseForAppLockIfNeeded(): Boolean {
+        val securityPreferences = Injekt.get<SecurityPreferences>()
+        if (!securityPreferences.useAuthenticator().get()) return false
+        if (!SecureActivityDelegate.requireUnlock) return false
+
+        if (!isAuthenticationSupported()) {
+            securityPreferences.useAuthenticator().set(false)
+            return false
+        }
+
+        startActivity(Intent(this, UnlockActivity::class.java))
+        return true
     }
 
     override fun onPause() {
