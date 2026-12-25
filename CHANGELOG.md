@@ -5,6 +5,9 @@
 ### Fixed
 
 - About: the Website link now opens the official AniScroll website.
+- Statistics: the Anime and Novels tabs now exclude manga reading history from their graphs and streaks, so each tab reflects only its own activity.
+- Statistics: the All tab now calculates average reading speed from manga and novel reading time only, excluding anime watch time.
+- Player: scrubbing the seek bar while paused no longer records elapsed time as anime watch time.
 
 ## [1.2.1] - 2026-12-16
 
